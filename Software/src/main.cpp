@@ -5,6 +5,7 @@
 #include "services/board.h"
 #include "services/communication/nimble.h"
 #include "services/display.h"
+#include "services/http_server.h"
 #include "services/led.h"
 #include "services/wm.h"
 
@@ -82,6 +83,7 @@ void __attribute__((weak)) setup() {
                     ESP_LOGD("MAIN", "Initializing communication services");
                     initNimble();
                     initWM();
+                    initHttpServer();
                     initialized = true;
                     vTaskDelete(nullptr);
                 }
