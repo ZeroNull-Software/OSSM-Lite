@@ -11,8 +11,12 @@ namespace pages {
  * ui::drawSplashFrame and SplashAnimation.h.
  *
  * When the animation completes the remote button is sampled once: if it
- * is held down the device factory-resets (see runFactoryReset),
- * otherwise Done{} is posted so the state machine proceeds to homing.
+ * is held down the device factory-resets (see runFactoryReset).
+ * Otherwise the communication services (BLE, WiFi, HTTP API) are started
+ * and the finished splash is held until they are ready; only then is
+ * Done{} posted so the state machine proceeds to homing. The animation
+ * time is always respected - the splash never ends early, but it can
+ * last longer while the services come up.
  * A long press during the splash is handled by the state machine's
  * hello + longPress transition; the splash task stops drawing as soon
  * as the machine leaves the hello state.

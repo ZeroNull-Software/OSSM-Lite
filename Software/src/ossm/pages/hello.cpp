@@ -6,6 +6,7 @@
 #include "constants/Version.h"
 #include "ossm/Events.h"
 #include "ossm/state/state.h"
+#include "services/communication/comms.h"
 #include "services/display.h"
 #include "services/tasks.h"
 #include "services/UserConfig.h"
@@ -88,6 +89,22 @@ namespace pages {
         // the initialization flag was cleared along with everything else.
         if (isRemoteButtonHeld()) {
             runFactoryReset();
+        }
+
+        // Bring up BLE, WiFi and the HTTP API while the finished splash is
+        // still on screen, so the services are ready before homing (and
+        // before the auto-boot into the stroke engine). The animation above
+        // is the minimum splash time: it is never cut short, but if the
+        // services are still coming up we hold the splash a little longer
+        // rather than moving on to homing early.
+        startCommunicationServices();
+        while (!communicationServicesReady()) {
+            // Stop waiting if the machine left hello (e.g. a factory-reset
+            // long press); the impending restart tears everything down.
+            if (!stateMachine->is("hello"_s)) {
+                vTaskDelete(nullptr);
+            }
+            vTaskDelay(pdMS_TO_TICKS(50));
         }
 
         stateMachine->process_event(Done{});
