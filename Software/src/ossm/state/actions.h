@@ -24,11 +24,13 @@ void ossmStartAdvancedPenetration();
 void ossmStartStrokeEngine();
 void ossmEmergencyStop();
 void ossmDrawWiFi();
+void ossmDrawWiFiInfo();
 void ossmDrawError();
 void ossmSetHomed();
 void ossmSetFirstHomed();
 void ossmSetNotHomed();
 void ossmResetWiFi();
+void ossmDisconnectWiFi();
 void ossmFactoryReset();
 void ossmRestart();
 
@@ -90,9 +92,13 @@ namespace actions {
 
     constexpr auto drawWiFi = []() { ossmDrawWiFi(); };
 
+    constexpr auto drawWiFiInfo = []() { ossmDrawWiFiInfo(); };
+
     constexpr auto stopWifiPortal = []() {};
 
     constexpr auto resetWiFi = []() { ossmResetWiFi(); };
+
+    constexpr auto disconnectWiFi = []() { ossmDisconnectWiFi(); };
 
     // Clears the persisted user configuration, shows a confirmation on
     // the display and waits for the remote button to be released before

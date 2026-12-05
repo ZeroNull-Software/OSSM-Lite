@@ -10,6 +10,7 @@ bool ossmIsNotHomed();
 bool ossmIsPreflightSafe();
 Menu ossmGetMenuOption();
 bool ossmIsCalibrationOption();
+bool ossmIsWiFiConnected();
 
 namespace guards {
 
@@ -28,6 +29,9 @@ namespace guards {
 
     // Guard for checking if preflight is safe
     constexpr auto isPreflightSafe = []() { return ossmIsPreflightSafe(); };
+
+    // Guard for checking if WiFi is connected
+    constexpr auto isWiFiConnected = []() { return ossmIsWiFiConnected(); };
 
     constexpr auto isFirstHomed = []() { return calibration.isFirstHomed; };
 

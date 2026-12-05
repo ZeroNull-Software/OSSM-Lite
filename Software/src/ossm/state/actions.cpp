@@ -8,6 +8,7 @@
 #include "ossm/pages/hello.h"
 #include "ossm/pages/preflight.h"
 #include "ossm/pages/wifi.h"
+#include "ossm/pages/wifi_info.h"
 #include "ossm/pattern_controls/pattern_controls.h"
 #include "ossm/play_controls/play_controls.h"
 #include "ossm/state/settings.h"
@@ -148,6 +149,8 @@ void ossmEmergencyStop() {
 
 void ossmDrawWiFi() { pages::drawWiFi(); }
 
+void ossmDrawWiFiInfo() { pages::drawWiFiInfo(); }
+
 void ossmDrawError() { pages::drawError(); }
 
 void ossmSetFirstHomed() {
@@ -166,6 +169,13 @@ void ossmSetNotHomed() {
 }
 
 void ossmResetWiFi() { wm.resetSettings(); }
+
+void ossmDisconnectWiFi() {
+    ESP_LOGI("WiFi", "Disconnecting WiFi and clearing saved network");
+    wm.resetSettings();  // This clears the saved credentials
+    WiFi.disconnect(true, true);  // true, true = save persistent, wipe flash
+    ESP_LOGI("WiFi", "WiFi disconnected and credentials cleared");
+}
 
 void ossmFactoryReset() { pages::runFactoryReset(); }
 

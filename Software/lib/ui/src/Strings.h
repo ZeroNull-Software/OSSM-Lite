@@ -86,6 +86,8 @@ namespace ui {
         // WiFi pages
         // ============================================================
         static const char wifiSetup[] PROGMEM = "Wi-Fi Setup";
+        static const char wifiInfo[] PROGMEM = "Wi-Fi Info";
+        static const char disconnectWiFi[] PROGMEM = "Disconnect Wi-Fi";
         static const char wifiBody[] PROGMEM =
             "Connect to\n setup network";
         static const char wifiBottom[] PROGMEM = "Restart";
