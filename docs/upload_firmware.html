@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSSM Lite — Upload Firmware</title>
+  <link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css" />
+  <style>
+    main { max-width: 52rem; }
+    [hidden] { display: none !important; }
+
+    ol#steps {
+      display: flex; flex-wrap: wrap; gap: 0.4rem;
+      list-style: none; padding: 0; margin: 0 0 1.5rem 0;
+      font-size: 0.85rem;
+    }
+    ol#steps li { padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--border, #ccc); color: var(--text-light, #666); }
+    ol#steps li.current { border-color: var(--accent, #384967); color: var(--text, #212121); font-weight: 600; background: rgba(56, 73, 103, 0.08); }
+    ol#steps li.done { color: var(--text-light, #999); text-decoration: line-through; }
+
+    .status { border-left: 4px solid var(--accent, #384967); padding: 0.6rem 1rem; margin: 1rem 0; background: rgba(56, 73, 103, 0.06); }
+    .status.error { border-left-color: #b00020; background: rgba(176, 0, 32, 0.06); }
+    .status.ok { border-left-color: #2e7d32; background: rgba(46, 125, 50, 0.07); }
+
+    table.details td:first-child { font-weight: 600; white-space: nowrap; width: 1%; }
+    table.parts td:nth-child(2), table.parts td:nth-child(3) { text-align: right; white-space: nowrap; }
+
+    .progress { height: 1.2rem; background: var(--border, #ddd); border-radius: 999px; overflow: hidden; margin: 0.5rem 0; }
+    .progress > div { height: 100%; width: 0%; background: var(--accent, #384967); transition: width 0.2s ease; }
+
+    pre.term {
+      max-height: 18rem; overflow: auto; font-size: 0.75rem; line-height: 1.4;
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    .confirmbox { border: 1px solid var(--border, #ccc); border-radius: 8px; padding: 0.8rem 1rem; display: flex; gap: 0.7rem; align-items: flex-start; margin: 1rem 0; }
+    .confirmbox input { width: 1.2rem; height: 1.2rem; margin: 0.15rem 0 0 0; flex: 0 0 auto; }
+
+    .actions { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.5rem 0; }
+    .actions button { min-width: 9rem; }
+    .actions button.secondary { background: transparent; color: inherit; border: 1px solid var(--border, #ccc); }
+
+    ol.instructions li { margin-bottom: 0.8rem; }
+    .spinner {
+      display: inline-block; width: 1rem; height: 1rem; vertical-align: -0.15rem;
+      border: 2px solid var(--border, #ccc); border-top-color: var(--accent, #384967);
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Site navbar — shared across all docs pages */
+    .sitenav {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--border, #ccc);
+      background: var(--accent-bg, #f5f7fa);
+      font-size: 0.9rem;
+    }
+    .sitenav .brand { margin-right: auto; font-weight: 700; text-decoration: none; color: var(--text, #212121); }
+    .sitenav .brand:hover, .sitenav .brand[aria-current="page"] { color: var(--accent, #384967); }
+    .sitenav .brand .x { height: 0.72em; width: 0.72em; vertical-align: baseline; fill: none; stroke: currentColor; stroke-width: 8; }
+    .sitenav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+    .sitenav ul a { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; text-decoration: none; color: var(--text-light, #555); }
+    .sitenav ul a:hover { color: var(--accent, #384967); }
+    .sitenav ul a[aria-current="page"] { background: var(--accent, #384967); color: var(--bg, #fff); font-weight: 600; }
+
+    /* Compact page header beneath the navbar */
+    body > header { padding-bottom: 1.2rem; }
+    body > header h1 { font-size: 2rem; margin: 1.2rem auto 0.4rem; }
+    body > header p { margin: 0.4rem auto 0; }
+  </style>
+</head>
+
+<body>
+  <nav class="sitenav" aria-label="Site">
+    <a class="brand" href="index.html">CYBORGTOP <svg class="x" viewBox="0 0 100 100" role="img" aria-label="x"><path d="M3 3 97 97M97 3 3 97"/></svg> OSSM</a>
+    <ul>
+      <li><a href="step_by_step.html">Start Here</a></li>
+      <li><a href="upload_firmware.html" aria-current="page">Flash Firmware</a></li>
+      <li><a href="setup.html">Setup Tool</a></li>
+    </ul>
+  </nav>
+
+  <header>
+    <h1>Flash Firmware</h1>
+    <p>Flash the firmware to your board straight from this page over USB.</p>
+  </header>
+
+  <main>
+    <ol id="steps">
+      <li id="step-intro">Prepare</li>
+      <li id="step-connect">Connect</li>
+      <li id="step-confirm">Confirm</li>
+      <li id="step-progress">Flash</li>
+      <li id="step-done">Reset &amp; check</li>
+    </ol>
+
+    <!-- ============ Screen: browser not supported ============ -->
+    <section id="screen-unsupported" hidden>
+      <h2>This browser can't flash the device</h2>
+      <p id="unsupportedReason">
+        Flashing uses the <strong>Web Serial API</strong>, which is only available in
+        <strong>Chrome</strong>, <strong>Edge</strong> or <strong>Opera</strong> (desktop or Android, version 89+).
+      </p>
+      <p>
+        Please reopen this page in Chrome or Edge. If you already are, make sure the page is served over
+        <code>https://</code> (or <code>localhost</code>) — browsers block serial access on insecure origins.
+      </p>
+    </section>
+
+    <!-- ============ Screen 1: intro / prepare ============ -->
+    <section id="screen-intro" hidden>
+      <h2>1. Prepare the board</h2>
+      <p>Before we start, get the hardware ready:</p>
+      <ol class="instructions">
+        <li>
+          <strong>Power the board from USB only.</strong> Connect the ESP32 board to this computer with a
+          USB-C cable. <strong>Disconnect the barrel jack / machine power supply</strong> — the motor must stay
+          unpowered for the whole flashing process. (It won't hurt anything either way, but there is no reason
+          to power the motor yet.)
+        </li>
+        <li>
+          <strong>Expect a factory reset.</strong> Flashing over USB replaces the firmware and, with the erase
+          option on the next screens, wipes the device's saved settings (name, Wi-Fi, motor configuration).
+        </li>
+        <li>
+          <strong>Windows drivers.</strong> If the board doesn't appear in the port picker, you probably need the
+          <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers" target="_blank" rel="noopener">CP210x USB driver</a>
+          (or the CH340 driver, depending on your board's USB-serial chip).
+        </li>
+      </ol>
+      <div class="actions">
+        <button id="introNextButton" type="button">I'm ready — continue</button>
+      </div>
+    </section>
+
+    <!-- ============ Screen 2: connect & inspect ============ -->
+    <section id="screen-connect" hidden>
+      <h2>2. Connect to the board</h2>
+      <p>
+        Click below and pick your board from the list — it usually appears as
+        <em>"USB Serial Port"</em>, <em>"UART Bridge Controller"</em>, <em>"CP210x"</em> or <em>"CH340"</em>.
+        We'll then talk to the chip's ROM bootloader, check it responds, and read out what's currently on it.
+      </p>
+      <p>
+        <label for="baudSelect" style="font-weight:600;">Flashing speed</label><br />
+        <select id="baudSelect">
+          <option value="115200" selected>115200 baud — safest</option>
+          <option value="230400">230400 baud</option>
+          <option value="460800">460800 baud — fast</option>
+          <option value="921600">921600 baud — fastest, may be flaky on some cables</option>
+        </select>
+        <br /><small>If flashing fails later, come back and pick a slower speed.</small>
+      </p>
+      <div class="actions">
+        <button id="connectButton" type="button">Select port &amp; connect</button>
+      </div>
+      <div id="connectStatus" class="status" hidden></div>
+
+      <div id="deviceDetails" hidden>
+        <h3>Board details</h3>
+        <table class="details">
+          <tbody id="deviceDetailsBody"></tbody>
+        </table>
+        <details>
+          <summary>Bootloader log</summary>
+          <pre id="connectLog" class="term"></pre>
+        </details>
+        <div class="actions">
+          <button id="toConfirmButton" type="button">Continue</button>
+          <button id="reconnectButton" type="button" class="secondary">Connect a different board</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Screen 3: confirm ============ -->
+    <section id="screen-confirm" hidden>
+      <h2>3. Confirm the installation</h2>
+      <p>
+        The following firmware files will be downloaded from this site and written to the board
+        (<span id="confirmChip">device</span>):
+      </p>
+      <table class="parts">
+        <thead>
+          <tr><th>File</th><th>Flash offset</th><th>Size</th></tr>
+        </thead>
+        <tbody id="partsBody">
+          <tr><td colspan="3">Loading manifest…</td></tr>
+        </tbody>
+      </table>
+      <div id="confirmStatus" class="status" hidden></div>
+
+      <label class="confirmbox">
+        <input type="checkbox" id="eraseCheckbox" checked />
+        <span>
+          <strong>Erase the entire flash first (factory reset).</strong>
+          Wipes all saved settings — device name, Wi-Fi credentials and motor configuration.
+          Recommended for new boards and clean installs. Uncheck to keep settings
+          (only the firmware regions are overwritten).
+        </span>
+      </label>
+      <label class="confirmbox">
+        <input type="checkbox" id="confirmCheckbox" />
+        <span>
+          I understand this replaces the firmware on the board, the motor is unpowered,
+          and the process must not be interrupted.
+        </span>
+      </label>
+      <div class="actions">
+        <button id="flashButton" type="button" disabled>Erase &amp; flash firmware</button>
+        <button id="backToConnectButton" type="button" class="secondary">Back</button>
+      </div>
+    </section>
+
+    <!-- ============ Screen 4: progress ============ -->
+    <section id="screen-progress" hidden>
+      <h2>4. Flashing…</h2>
+      <p id="flashPhase"><span class="spinner"></span> Preparing…</p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progressFill"></div>
+      </div>
+      <p id="flashPart"><small>&nbsp;</small></p>
+      <div id="progressStatus" class="status" hidden></div>
+      <details open>
+        <summary>Flashing log</summary>
+        <pre id="flashLog" class="term"></pre>
+      </details>
+      <div class="actions" id="progressActions" hidden>
+        <button id="retryButton" type="button">Start over</button>
+      </div>
+      <p><small>Do not unplug the board or close this tab until the next step appears.</small></p>
+    </section>
+
+    <!-- ============ Screen 5: done / post-flash ============ -->
+    <section id="screen-done" hidden>
+      <h2>5. Flash complete — reset &amp; check your wiring</h2>
+      <div class="status ok">
+        The new firmware was written and verified, and the board was told to restart.
+        You can now unplug the USB cable.
+      </div>
+      <p>Before powering the machine, please do these checks <strong>in order</strong>:</p>
+      <ol class="instructions">
+        <li>
+          <strong>Reset the device.</strong> Press the <strong>RESET</strong> (EN) button on the board,
+          or unplug and replug the USB cable, so it boots the new firmware.
+        </li>
+        <li>
+          <strong>Leave the machine power OFF.</strong> Keep the barrel jack / motor supply disconnected —
+          the board runs from USB alone for this test.
+        </li>
+        <li>
+          <strong>Watch the status LED.</strong> On boot the device tries to home:
+          <em>purple, slowly pulsing</em> = homing attempt. Because the motor has no power, homing will
+          fail after ~20 seconds and the LED will <em>flash red</em>. <strong>That is expected here.</strong>
+        </li>
+        <li>
+          <strong>Manually home the rail to check the limit switch wiring.</strong> Press RESET again and,
+          while the LED pulses purple (homing attempt), slowly push the rail by hand toward the home end.
+          If your wiring is correct, the home sensor triggers as you reach it: the device carries on
+          (<em>purple, fast pulsing</em> = measuring the rail, then <em>blue, slowly pulsing</em> = idle and
+          ready). If it never triggers and the LED goes red again, stop and re-check the limit switch
+          wiring and polarity before powering the motor.
+        </li>
+        <li>
+          <strong>Next steps.</strong> Once the check passes, power the machine and configure the device over
+          Bluetooth — motor limits, homing type, rail direction, name and other settings — on the
+          <a href="setup.html">Device Setup page</a>.
+        </li>
+      </ol>
+      <div class="actions">
+        <a href="setup.html" class="button">Go to Device Setup</a>
+        <button id="startOverButton" type="button" class="secondary">Flash another board</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      OSSM Lite firmware uploader — Web Serial + <a href="https://github.com/espressif/esptool-js" target="_blank" rel="noopener">esptool-js</a>. See also the
+      <a href="ble_api.html">BLE API reference</a>.
+    </p>
+  </footer>
+
+  <script type="module">
+    // ---------------------------------------------------------------------
+    // Firmware uploader.
+    //
+    // Same engine as flash.html (esp-web-tools wraps esptool-js); here we
+    // drive esptool-js directly so the wizard screens can do their own
+    // connect / inspect / confirm / progress flow.
+    // ---------------------------------------------------------------------
+
+    // --- Flashing library (loaded from CDN, pinned version) ----------------
+    let Transport = null;
+    let ESPLoader = null;
+    let libraryError = null;
+    try {
+      const esptool = await import("https://unpkg.com/esptool-js@0.4.6/bundle.js");
+      Transport = esptool.Transport;
+      ESPLoader = esptool.ESPLoader;
+    } catch (err) {
+      libraryError = err;
+    }
+
+    // --- Tiny helpers -------------------------------------------------------
+    const $ = (id) => document.getElementById(id);
+
+    const SCREEN_STEPS = {
+      "screen-intro": "step-intro",
+      "screen-connect": "step-connect",
+      "screen-confirm": "step-confirm",
+      "screen-progress": "step-progress",
+      "screen-done": "step-done",
+    };
+    const STEP_ORDER = ["step-intro", "step-connect", "step-confirm", "step-progress", "step-done"];
+
+    function showScreen(id) {
+      for (const screen of Object.keys(SCREEN_STEPS)) {
+        $(screen).hidden = screen !== id;
+      }
+      const currentStep = SCREEN_STEPS[id];
+      const currentIndex = STEP_ORDER.indexOf(currentStep);
+      STEP_ORDER.forEach((step, i) => {
+        $(step).className = i < currentIndex ? "done" : i === currentIndex ? "current" : "";
+      });
+      window.scrollTo({ top: 0 });
+    }
+
+    function setStatus(elementId, message, kind) {
+      const el = $(elementId);
+      el.hidden = !message;
+      el.className = "status" + (kind ? " " + kind : "");
+      el.textContent = message || "";
+    }
+
+    function formatBytes(n) {
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " MB";
+      if (n >= 1024) return (n / 1024).toFixed(1) + " kB";
+      return n + " B";
+    }
+
+    // ArrayBuffer -> binary string, one character per byte (same as
+    // FileReader.readAsBinaryString). esptool-js 0.4.x expects THIS format in
+    // fileArray.data — it feeds each character code straight to the flash.
+    // Do NOT pass base64 here: esptool-js does not decode it and would write
+    // the base64 ASCII text into flash, silently bricking the board.
+    function toBinaryString(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      const CHUNK = 0x8000;
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+      }
+      return binary;
+    }
+
+    // NUL-terminated ASCII string out of a byte array
+    function cString(bytes, offset, maxLen) {
+      let out = "";
+      for (let i = offset; i < offset + maxLen && i < bytes.length; i++) {
+        if (bytes[i] === 0) break;
+        out += String.fromCharCode(bytes[i]);
+      }
+      return out;
+    }
+
+    // Call an optional esptool-js method defensively (names vary by version).
+    async function tryCall(obj, name) {
+      if (!obj || typeof obj[name] !== "function") return null;
+      try {
+        return await obj[name]();
+      } catch {
+        return null;
+      }
+    }
+
+    // --- Terminal sink for esptool-js output --------------------------------
+    let termTarget = "connectLog";
+    const term = {
+      clean() {
+        $(termTarget).textContent = "";
+      },
+      writeLine(data) {
+        $(termTarget).textContent += data + "\n";
+        $(termTarget).scrollTop = $(termTarget).scrollHeight;
+      },
+      write(data) {
+        $(termTarget).textContent += data;
+        $(termTarget).scrollTop = $(termTarget).scrollHeight;
+      },
+    };
+
+    // --- Shared state --------------------------------------------------------
+    let port = null;
+    let transport = null;
+    let loader = null;
+    let chipName = null;
+    let firmwareParts = null; // [{ file, address, data(base64), size }]
+
+    // --- Support gate ---------------------------------------------------------
+    if (libraryError) {
+      $("unsupportedReason").textContent =
+        "The flashing library (esptool-js) could not be loaded from the CDN. Check your network connection and reload.";
+      showScreen("screen-unsupported");
+    } else if (!window.isSecureContext) {
+      $("unsupportedReason").textContent =
+        "This page must be served over https:// (or opened on localhost) — browsers block the Web Serial API on insecure origins.";
+      showScreen("screen-unsupported");
+    } else if (!("serial" in navigator)) {
+      showScreen("screen-unsupported"); // default text covers Chrome/Edge
+    } else {
+      showScreen("screen-intro");
+    }
+
+    // --- Screen 2: connect & inspect -----------------------------------------
+
+    async function disconnectQuietly() {
+      // esptool-js' Transport.disconnect() can throw before it reaches
+      // port.close() (e.g. cancelling a reader that was already released by a
+      // read timeout), which would leave the port open and make every retry
+      // fail with "The port is already open". So always try closing the port
+      // ourselves as well.
+      try { if (transport) await transport.disconnect(); } catch { /* port already gone */ }
+      transport = null;
+      loader = null;
+      try { if (port && port.opened) await port.close(); } catch { /* ignore */ }
+    }
+
+    async function connectAndInspect() {
+      $("connectButton").disabled = true;
+      $("deviceDetails").hidden = true;
+      setStatus("connectStatus", "Waiting for port selection…");
+      try {
+        // User gesture: the port picker opens here.
+        port = await navigator.serial.requestPort();
+
+        // A previous failed attempt in this tab may have left this port object
+        // open (see disconnectQuietly); requestPort() hands back the very same
+        // object, and open() on an already-open port throws
+        // "The port is already open". Close it first, just in case.
+        if (port.opened) {
+          try { await port.close(); } catch { /* ignore */ }
+        }
+
+        setStatus("connectStatus", "Opening port…");
+        transport = new Transport(port);
+        // Do NOT call transport.connect() here: ESPLoader.main() opens the
+        // port itself (at romBaudrate). Opening it twice is what caused
+        // "The port is already open" on every attempt.
+
+        setStatus("connectStatus", "Talking to the ROM bootloader…");
+        termTarget = "connectLog";
+        term.clean();
+        loader = new ESPLoader({
+          transport: transport,
+          baudrate: Number($("baudSelect").value),
+          romBaudrate: 115200,
+          terminal: term,
+        });
+        chipName = await loader.main(); // detects chip, uploads stub, switches baud
+
+        setStatus("connectStatus", "Reading board details…");
+        await showDeviceDetails();
+
+        setStatus("connectStatus", `Ready — ${chipName} responding normally.`, "ok");
+        $("deviceDetails").hidden = false;
+      } catch (err) {
+        chipName = null;
+        await disconnectQuietly();
+        const cancelled = /cancel|No port selected/i.test(err.message || "");
+        setStatus(
+          "connectStatus",
+          cancelled
+            ? "No port selected. Plug the board in via USB and try again."
+            : `Could not reach the bootloader: ${err.message}. ` +
+              "Check the cable is a data cable, close anything else using the port " +
+              "(serial monitors!), and try again — slower baud can help.",
+          cancelled ? "" : "error",
+        );
+      } finally {
+        $("connectButton").disabled = false;
+      }
+    }
+
+    function addDetailRow(label, value) {
+      if (value == null || value === "") return;
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td");
+      td1.textContent = label;
+      const td2 = document.createElement("td");
+      td2.textContent = String(value);
+      tr.append(td1, td2);
+      $("deviceDetailsBody").append(tr);
+    }
+
+    async function showDeviceDetails() {
+      $("deviceDetailsBody").textContent = "";
+
+      addDetailRow("Chip", chipName);
+      addDetailRow("Description", await tryCall(loader, "getChipDescription"));
+      addDetailRow("Features", await tryCall(loader, "getChipFeatures"));
+
+      const crystal = await tryCall(loader, "getCrystalFreq");
+      if (crystal != null) {
+        addDetailRow("Crystal", typeof crystal === "number" ? crystal + " MHz" : crystal);
+      }
+
+      // MAC: method name varies between esptool-js versions; try them all.
+      let mac = await tryCall(loader, "getMacDescription");
+      if (!mac) {
+        const raw = await tryCall(loader, "readMAC");
+        if (Array.isArray(raw) && raw.length) {
+          mac = raw.map((b) => b.toString(16).padStart(2, "0")).join(":");
+        }
+      }
+      addDetailRow("MAC", mac);
+
+      const flashBytes = await tryCall(loader, "getFlashSize");
+      if (typeof flashBytes === "number" && flashBytes > 0) {
+        addDetailRow("Flash size", formatBytes(flashBytes));
+      }
+      addDetailRow("USB", transport.getInfo ? transport.getInfo() : null);
+
+      // Currently flashed firmware: the app image starts with an
+      // esp_app_desc_t at offset 0x20, and the app partition sits at 0x10000.
+      // Magic word 0xABCD5432 guards against reading a blank/foreign flash.
+      const current = await readCurrentFirmware();
+      if (current) {
+        addDetailRow("Installed firmware", current.version);
+        addDetailRow("Built", [current.date, current.time].filter(Boolean).join(" "));
+        addDetailRow("Project", current.project);
+      } else {
+        addDetailRow("Installed firmware", "not readable (blank board or unreadable region)");
+      }
+    }
+
+    async function readCurrentFirmware() {
+      try {
+        if (typeof loader.readFlash !== "function") return null;
+        const APP_DESC_ADDR = 0x10000 + 0x20;
+        const bytes = await loader.readFlash(APP_DESC_ADDR, 144);
+        // magic 0xABCD5432, little-endian
+        if (!(bytes[0] === 0x32 && bytes[1] === 0x54 && bytes[2] === 0xcd && bytes[3] === 0xab)) {
+          return null;
+        }
+        return {
+          version: cString(bytes, 16, 32),
+          project: cString(bytes, 48, 32),
+          time: cString(bytes, 80, 16),
+          date: cString(bytes, 96, 16),
+        };
+      } catch {
+        return null; // not fatal — the detail line just says "not readable"
+      }
+    }
+
+    // --- Screen 3: confirm (download firmware files up front) ------------------
+
+    async function enterConfirmScreen() {
+      showScreen("screen-confirm");
+      $("confirmChip").textContent = chipName || "the device";
+      setStatus("confirmStatus", "");
+      $("confirmCheckbox").checked = false;
+      firmwareParts = null;
+      updateFlashButton();
+
+      const tbody = $("partsBody");
+      tbody.textContent = "";
+      const addRow = (file, offset) => {
+        const tr = document.createElement("tr");
+        const tdFile = document.createElement("td");
+        tdFile.textContent = file;
+        const tdOffset = document.createElement("td");
+        tdOffset.textContent = "0x" + offset.toString(16);
+        const tdSize = document.createElement("td");
+        tdSize.textContent = "downloading…";
+        tr.append(tdFile, tdOffset, tdSize);
+        tbody.append(tr);
+        return tdSize;
+      };
+
+      try {
+        setStatus("confirmStatus", "Downloading firmware files…");
+        const manifest = await (await fetch("./manifest.json")).json();
+        const parts = manifest.builds[0].parts;
+        firmwareParts = [];
+        for (const part of parts) {
+          const file = part.path.split("/").pop();
+          const sizeCell = addRow(file, part.offset);
+          const resp = await fetch(file); // same-origin: bins live next to this page
+          if (!resp.ok) throw new Error(`could not download ${file} (HTTP ${resp.status})`);
+          const buf = await resp.arrayBuffer();
+          firmwareParts.push({ file, address: part.offset, data: toBinaryString(buf), size: buf.byteLength });
+          sizeCell.textContent = formatBytes(buf.byteLength);
+        }
+        const total = firmwareParts.reduce((sum, p) => sum + p.size, 0);
+        setStatus("confirmStatus", `Ready to flash ${formatBytes(total)} across ${firmwareParts.length} files.`, "ok");
+      } catch (err) {
+        firmwareParts = null;
+        setStatus("confirmStatus", `Could not prepare firmware files: ${err.message}`, "error");
+      }
+      updateFlashButton();
+    }
+
+    function updateFlashButton() {
+      $("flashButton").disabled = !($("confirmCheckbox").checked && firmwareParts != null);
+    }
+
+    // --- Screen 4: flash -------------------------------------------------------
+
+    function setProgress(pct, label) {
+      $("progressFill").style.width = pct.toFixed(1) + "%";
+      $("progressFill").parentElement.setAttribute("aria-valuenow", String(Math.round(pct)));
+      $("flashPart").textContent = label || "";
+    }
+
+    async function startFlashing() {
+      if (!firmwareParts || !loader) return;
+      showScreen("screen-progress");
+      $("progressActions").hidden = true;
+      termTarget = "flashLog";
+      term.clean();
+      setStatus("progressStatus", "");
+      setProgress(0, "");
+      $("flashPhase").innerHTML =
+        '<span class="spinner"></span> ' +
+        ($("eraseCheckbox").checked ? "Erasing flash…" : "Preparing to write…");
+
+      // Overall progress, weighted by part size. esptool-js reports
+      // (fileIndex, written, total) per file.
+      const sizes = firmwareParts.map((p) => p.size);
+      const totalBytes = sizes.reduce((a, b) => a + b, 0);
+      const sizeRatio = sizes.map((s) => s / totalBytes);
+      const prefixRatio = [];
+      sizeRatio.reduce((acc, r, i) => (prefixRatio[i] = acc, acc + r), 0);
+
+      function reportProgress(fileIndex, written, total) {
+        const ratio = total > 0 ? Math.min(1, written / total) : 0;
+        const overall = (prefixRatio[fileIndex] + ratio * sizeRatio[fileIndex]) * 100;
+        $("flashPhase").innerHTML = '<span class="spinner"></span> Flashing…';
+        setProgress(
+          overall,
+          `${firmwareParts[fileIndex].file} (${fileIndex + 1}/${firmwareParts.length}) — ${Math.round(ratio * 100)}%`,
+        );
+      }
+
+      try {
+        await loader.writeFlash({
+          fileArray: firmwareParts.map((p) => ({ data: p.data, address: p.address })),
+          flashSize: "keep",
+          flashMode: "keep",
+          flashFreq: "keep",
+          eraseAll: $("eraseCheckbox").checked,
+          compress: true,
+          reportProgress,
+        });
+        $("flashPhase").textContent = "Restarting the board…";
+        await loader.hardReset();
+        await disconnectQuietly();
+        setProgress(100, "Flashing complete");
+        showScreen("screen-done");
+      } catch (err) {
+        await disconnectQuietly();
+        $("flashPhase").textContent = "Flashing failed.";
+        setProgress(0, "");
+        setStatus(
+          "progressStatus",
+          `Error: ${err.message}. The board may hold a partial firmware — that is recoverable. ` +
+          "Replug the USB cable, pick a slower baud rate, and start over.",
+          "error",
+        );
+        $("progressActions").hidden = false;
+      }
+    }
+
+    // --- Wiring ---------------------------------------------------------------
+    $("introNextButton").addEventListener("click", () => showScreen("screen-connect"));
+    $("connectButton").addEventListener("click", connectAndInspect);
+    $("reconnectButton").addEventListener("click", async () => {
+      await disconnectQuietly();
+      $("deviceDetails").hidden = true;
+      setStatus("connectStatus", "");
+      connectAndInspect();
+    });
+    $("toConfirmButton").addEventListener("click", enterConfirmScreen);
+    $("backToConnectButton").addEventListener("click", () => showScreen("screen-connect"));
+    $("confirmCheckbox").addEventListener("change", updateFlashButton);
+    $("flashButton").addEventListener("click", startFlashing);
+    $("retryButton").addEventListener("click", () => location.reload());
+    $("startOverButton").addEventListener("click", () => location.reload());
+  </script>
+</body>
+
+</html>

@@ -4,39 +4,152 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OSSM Lite Documentation</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.pumpkin.min.css">
-  <script src="script.js"></script>
+  <title>Zeronull Firmware — CYBORGTOP x OSSM</title>
+  <link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css" />
+  <style>
+    main { max-width: 52rem; }
+
+    /* Site navbar — shared across all docs pages */
+    .sitenav {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--border, #ccc);
+      background: var(--accent-bg, #f5f7fa);
+      font-size: 0.9rem;
+    }
+    .sitenav .brand { margin-right: auto; font-weight: 700; text-decoration: none; color: var(--text, #212121); }
+    .sitenav .brand:hover, .sitenav .brand[aria-current="page"] { color: var(--accent, #384967); }
+    .sitenav .brand .x { height: 0.72em; width: 0.72em; vertical-align: baseline; fill: none; stroke: currentColor; stroke-width: 8; }
+    .sitenav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+    .sitenav ul a { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; text-decoration: none; color: var(--text-light, #555); }
+    .sitenav ul a:hover { color: var(--accent, #384967); }
+    .sitenav ul a[aria-current="page"] { background: var(--accent, #384967); color: var(--bg, #fff); font-weight: 600; }
+
+    /* Banner */
+    header.banner { padding: 3.5rem 1rem 3rem; }
+    header.banner h1 {
+      margin: 0 auto;
+      font-size: clamp(2.6rem, 9vw, 5.5rem);
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1.05;
+      background: linear-gradient(90deg, var(--accent, #384967), #e65100);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    /* Square cross, cap-height sized; stroke matches the banner gradient
+       at its midpoint (color-mix fallback: plain accent). */
+    header.banner h1 .x {
+      height: 0.72em; width: 0.72em; vertical-align: baseline;
+      fill: none; stroke-width: 8;
+      stroke: var(--accent, #384967);
+      stroke: color-mix(in srgb, var(--accent, #384967) 50%, #e65100);
+    }
+    header.banner p { margin: 1.2rem auto 0; max-width: 40rem; font-size: 1.1rem; color: var(--text-light, #555); }
+    header.banner h1 .nowrap { white-space: nowrap; }
+
+    .lead { font-size: 1.05rem; }
+
+    /* Project notices */
+    .notice {
+      border: 1px solid var(--border, #ccc); border-radius: 8px;
+      padding: 0.8rem 1rem; margin: 1.5rem 0;
+      background: var(--accent-bg, #f5f7fa);
+      font-size: 0.95rem;
+    }
+    .notice p { margin: 0.5rem 0; }
+    .notice p:first-child { margin-top: 0; }
+    .notice p:last-child { margin-bottom: 0; }
+
+    /* Link cards */
+    ul.cards {
+      list-style: none; padding: 0; margin: 1.5rem 0;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem;
+    }
+    ul.cards li.wide { grid-column: 1 / -1; }
+    .card {
+      display: flex; flex-direction: column; gap: 0.4rem; height: 100%;
+      padding: 1.2rem;
+      border: 1px solid var(--border, #ccc); border-radius: 10px;
+      background: var(--bg, #fff);
+      text-decoration: none; color: var(--text, #212121);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .card:hover { border-color: var(--accent, #384967); transform: translateY(-2px); }
+    .card .icon { font-size: 1.6rem; line-height: 1; }
+    .card strong { font-size: 1.1rem; color: var(--accent, #384967); }
+    .card .desc { font-size: 0.9rem; color: var(--text-light, #555); }
+    li.wide .card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    li.wide .card .desc { flex: 1; min-width: 12rem; }
+  </style>
 </head>
 
 <body>
-  <main style="max-width: 800px;">
-    <hgroup>
-      <h2>OSSM Lite</h2>
-      <p>Documentation</p>
-    </hgroup>
-    <p>
-      The OSSM Lite firmware is intended to be both easy to use and empower the user to customize their experience.
-      Read this documentation in order to commision a new device, or jump to the section you need with the links below.
-      You are encouraged to read the entire document before seeking support elsewhere. It's not terribly long and has
-      most of the answers.
+  <nav class="sitenav" aria-label="Site">
+    <a class="brand" href="index.html" aria-current="page">CYBORGTOP <svg class="x" viewBox="0 0 100 100" role="img" aria-label="x"><path d="M3 3 97 97M97 3 3 97"/></svg> OSSM</a>
+    <ul>
+      <li><a href="step_by_step.html">Start Here</a></li>
+      <li><a href="upload_firmware.html">Flash Firmware</a></li>
+      <li><a href="setup.html">Setup Tool</a></li>
+    </ul>
+  </nav>
+
+  <header class="banner">
+    <h1>CYBORGTOP <span class="nowrap"><svg class="x" viewBox="0 0 100 100" role="img" aria-label="x"><path d="M3 3 97 97M97 3 3 97"/></svg> OSSM</span></h1>
+    <p>Open firmware for OSSM allowing control of CyborgTop machines</p>
+  </header>
+
+  <main>
+    <p class="lead">
+      New here? Start with the <a href="step_by_step.html">Conversion Guide</a> — it walks the whole
+      build end to end. Already converted? Flash new firmware, configure the device, or dive into
+      the protocol below.
     </p>
-    <p>Steps to set up this OSSM firmware and it's features:</p>
-    <p>
-      1. &nbsp; <a href="flash.html">Flash the firmware</a><br />
-      2. &nbsp; <a href="led.html">Review the blink code information</a><br />
-      3. &nbsp; <a href="motor.html">Set motor constraints</a><br />
-      4. &nbsp; <a href="homing.html">Choose a homing method</a><br />
-      5. &nbsp; <a href="rail.html">Configure rail direction</a><br />
-      6. &nbsp; <a href="curve.html">Define speed curve</a><br />
-      7. &nbsp; <a href="name.html">Name your device</a><br />
-      8. &nbsp; <a href="wifi.html">Setup WiFi for over-the-air updates</a><br />
-      9. &nbsp; <a href="play.html">Learn about play modes</a><br />
-      10. &nbsp; <a href="preset.html">Advanced Penetration Player</a><br />
-      11. &nbsp; <a href="funscript.html">Funscript Player</a><br />
-      12. &nbsp; <a href="strokeengine.html">Stroke Engine Player</a><br />
-    </p>
-    <p><a href="https://github.com/fray-d/OSSM-Lite">Source</a></p>
+
+    <ul class="cards">
+      <li><a class="card" href="step_by_step.html">
+        <span class="icon" aria-hidden="true">👀</span>
+        <strong>Start Here!</strong>
+        <span class="desc">
+          Step-by-step guide to convert your CyborgTop machine to OSSM.</span>
+      </a></li>
+      <li><a class="card" href="upload_firmware.html">
+        <span class="icon" aria-hidden="true">⚡</span>
+        <strong>Flash Firmware</strong>
+        <span class="desc">Flash firmware updates to your OSSM board here.</span>
+      </a></li>
+      <li><a class="card" href="setup.html">
+        <span class="icon" aria-hidden="true">⚙️</span>
+        <strong>Setup Tool</strong>
+        <span class="desc">Configure your OSSM from your browser over BLE</span>
+      </a></li>
+      <li><a class="card" href="ble_api.html">
+        <span class="icon" aria-hidden="true">🧑‍💻</span>
+        <strong>BLE API Docs</strong>
+        <span class="desc">Full documentation on the BLE API</span>
+      </a></li>
+      <li class="wide"><a class="card" href="https://github.com/ZeroNull-Software/OSSM-Lite" target="_blank" rel="noopener">
+        <strong>GitHub <span aria-hidden="true">↗</span></strong>
+        <span class="desc">Full source code available at ZeroNull-Software/OSSM-Lite.</span>
+      </a></li>
+    </ul>
+    <div class="notice">
+      <p>
+        <strong>Unofficial project.</strong> This firmware and its documentation are a community
+        project — <strong>not affiliated with, endorsed by, or supported by the manufacturer</strong>
+        of the CyborgTop machine.
+      </p>
+    </div>
+
+    <div class="notice">
+      <p>
+        <strong>Built on OSSM Lite.</strong> The firmware is based on the excellent
+        <a href="https://github.com/fray-d/OSSM-Lite" target="_blank" rel="noopener">OSSM Lite</a>
+        firmware — full credit and thanks to its authors for the foundation.
+      </p>
+    </div>
   </main>
 </body>
 
