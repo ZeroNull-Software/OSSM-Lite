@@ -2,7 +2,7 @@
 
 #include "Strings.h"
 #include "components/HeaderBar.h"
-#include "constants/Pins.h"
+#include "constants/Version.h"
 #include "ossm/Events.h"
 #include "ossm/state/calibration.h"
 #include "ossm/state/error.h"
@@ -63,12 +63,9 @@ namespace homing {
         }
 
         if (xSemaphoreTake(displayMutex, 100) == pdTRUE) {
-            // Simple status screen: the current phase centered on an
-            // otherwise blank display.
-            ui::clearPage(display.getU8g2(), true, true);
-            u8g2_SetFont(display.getU8g2(), ui::Font::bold);
-            ui::drawStr::centered(
-                display.getU8g2(), ui::SCREEN_HEIGHT / 2 + 4,
+            // Draw the static banner with an optional centered status line.
+            ui::drawSplashBanner(
+                display.getU8g2(), VERSION,
                 stateMachine->is("homing.run"_s) ? ui::strings::homing
                                                  : ui::strings::measuringRail);
             refreshPage(true, true);

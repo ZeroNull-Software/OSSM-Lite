@@ -24,7 +24,9 @@ void setFooter(u8g2_t* u8g2, const char* left, const char* right);
 int drawWrappedText(u8g2_t* u8g2, int x, int y, const char* text,
                     bool center = false, int maxWidth = 0);
 
-void drawSplashFrame(u8g2_t* u8g2, int frame, const char* version = nullptr);
+// Draw the static branding banner. Optional `centerText` is drawn centered in the middle of the screen.
+// Pass nullptr to omit the center line (used for normal splash).
+void drawSplashBanner(u8g2_t* u8g2, const char* version = nullptr, const char* centerText = nullptr);
 void drawLogo(u8g2_t* u8g2, const LogoData& data);
 void drawPreflight(u8g2_t* u8g2, const PreflightData& data);
 void drawPlayControls(u8g2_t* u8g2, const PlayControlsData& data);

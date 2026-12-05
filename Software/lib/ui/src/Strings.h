@@ -13,15 +13,12 @@ namespace ui {
         static const char kinkyMakers[] PROGMEM = "Kinky Makers";
 
         // ============================================================
-        // Boot splash
+        // Branding banner (see ui::drawSplashBanner)
         // ============================================================
-        // Drawn as two words with the stylized collab mark between them
-        // (see ui::drawSplashFrame), not as one string.
+        // Drawn as two words with the stylized collab mark between them,
+        // not as one string.
         static const char splashTitleLeft[] PROGMEM = "CYBORGTOP";
         static const char splashTitleRight[] PROGMEM = "OSSM";
-        static const char splashSubtitleTop[] PROGMEM = "Based on the";
-        static const char splashSubtitleBottom[] PROGMEM =
-            "OSSM Lite Firmware";
         static const char splashUrl[] PROGMEM = "zeronull.io";
 
         // ============================================================
@@ -29,6 +26,8 @@ namespace ui {
         // ============================================================
         static const char error[] PROGMEM = "Error";
         static const char homing[] PROGMEM = "Homing...";
+        static const char startingUp[] PROGMEM = "Starting Up...";
+        static const char connectingToWiFi[] PROGMEM = "Connecting WiFi...";
         static const char idle[] PROGMEM = "Initializing";
         static const char restart[] PROGMEM = "Restart";
         static const char settings[] PROGMEM = "Settings";

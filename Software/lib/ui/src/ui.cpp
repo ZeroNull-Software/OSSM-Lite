@@ -5,7 +5,7 @@
 #include <cstring>
 #include <string>
 
-#include "SplashAnimation.h"
+#include "SplashLayout.h"
 
 extern "C" {
 #include "qrcode.h"
@@ -224,21 +224,20 @@ namespace ui {
     }
 
     /**
-     * Render one frame of the boot splash. Everything is procedural
-     * (clip-window reveals, boxes, lines and a pixel-map mark) so the
-     * splash adds no bitmap assets and no fonts beyond the ones already
-     * linked in.
+     * Draw the static branding banner: "CYBORGTOP" and "OSSM" sit
+     * either side of the stylized collab mark (an outlined 'X' with a
+     * small filled x in its hollow center) over a full-width underline,
+     * with the firmware version at the bottom left and the zeronull.io
+     * branding at the bottom right.
      *
-     * Sequence (~30 fps, see SplashAnimation.h):
-     *  - "CYBORGTOP" and "OSSM" sit either side of a static stylized
-     *    collab mark (an outlined 'X' with a small filled x in its
-     *    hollow center) under an underline that grows outward from
-     *    the center
-     *  - the two subtitle lines wipe in left-to-right, staggered
-     *  - the version types itself out at the bottom left, with the
-     *    zeronull.io branding opposite it at the bottom right
+     * Fully static - no animation, wipes or typewriter effects - so it
+     * is drawn once and simply held on screen. Kept as a standalone
+     * helper so any state that wants the branding (splash, homing, ...)
+     * can reuse it. Everything is procedural (lines and a pixel-map
+     * mark), so it adds no bitmap assets and no fonts beyond the ones
+     * already linked in.
      */
-    void drawSplashFrame(u8g2_t* u8g2, int frame, const char* version) {
+    void drawSplashBanner(u8g2_t* u8g2, const char* version, const char* centerText) {
         using namespace Splash;
 
         clearPage(u8g2, true, true);
@@ -263,50 +262,21 @@ namespace ui {
                       strings::splashTitleRight);
         drawCollabMark(u8g2, markX, markY);
 
-        // --- underline growing outward from the center ---
-        if (frame >= UNDERLINE_START) {
-            int p = frame - UNDERLINE_START;
-            if (p > UNDERLINE_FRAMES) p = UNDERLINE_FRAMES;
-            int half = (titleW / 2) * p / UNDERLINE_FRAMES;
-            int cx = SCREEN_WIDTH / 2;
-            u8g2_DrawHLine(u8g2, cx - half, titleBottom + 2, half * 2 + 1);
-        }
+        // --- static underline spanning the full title ---
+        u8g2_DrawHLine(u8g2, titleX, titleBottom + 2, titleW);
 
-        // --- subtitle lines wiping in left-to-right ---
-        u8g2_SetFont(u8g2, Font::small);
-        int subAscent = u8g2_GetAscent(u8g2);
-
-        auto drawSubtitle = [&](const char* text, int top, int start) {
-            if (frame < start) return;
-            int p = frame - start + 1;
-            if (p > SUB_WIPE_FRAMES) p = SUB_WIPE_FRAMES;
-            int w = u8g2_GetUTF8Width(u8g2, text);
-            int x = (SCREEN_WIDTH - w) / 2;
-            if (x < 0) x = 0;
-            u8g2_SetClipWindow(u8g2, 0, top - 1,
-                               (SCREEN_WIDTH * p) / SUB_WIPE_FRAMES,
-                               top + subAscent + 1);
-            u8g2_DrawUTF8(u8g2, x, top + subAscent, text);
-            u8g2_SetMaxClipWindow(u8g2);
-        };
-        drawSubtitle(strings::splashSubtitleTop, SUB1_TOP, SUB1_START);
-        drawSubtitle(strings::splashSubtitleBottom, SUB2_TOP, SUB2_START);
-
-        // --- version typewriter ---
-        if (version && frame >= VERSION_START) {
-            u8g2_SetFont(u8g2, Font::header);
-            int versionLen = strlen(version);
-            int shown = (frame - VERSION_START) / VERSION_FRAMES_PER_CHAR;
-            if (shown > versionLen) shown = versionLen;
-
+        // --- version bottom left, zeronull.io bottom right, both static ---
+        u8g2_SetFont(u8g2, Font::header);
+        if (version) {
             char buf[24];
-            snprintf(buf, sizeof(buf), "v%.*s", shown, version);
-
+            snprintf(buf, sizeof(buf), "v%s", version);
             u8g2_DrawUTF8(u8g2, 2, SCREEN_HEIGHT - 2, buf);
         }
 
-        // --- branding bottom right, opposite the version ---
-        u8g2_SetFont(u8g2, Font::header);
+        // --- optional centered status line (e.g., homing) ---
+        if (centerText) {
+            drawStr::centered(u8g2, SCREEN_HEIGHT / 2 + 4, centerText);
+        }
         int urlW = u8g2_GetUTF8Width(u8g2, strings::splashUrl);
         u8g2_DrawUTF8(u8g2, SCREEN_WIDTH - 2 - urlW, SCREEN_HEIGHT - 2,
                       strings::splashUrl);

@@ -18,15 +18,15 @@ struct OSSMStateMachine {
             // clang-format off
             *"idle"_s + done / drawHello = "hello"_s,
 
-            // Splash screen. When the animation completes the hello task
+            // Splash screen. Once the static banner is drawn the hello task
             // samples the remote button: held means factory reset (clear
             // the UserConfig NVS namespace + restart, defaults are
             // re-written on boot); otherwise it starts the communication
             // services (BLE/WiFi/HTTP) and posts done once they are ready,
             // so the machine moves on to homing with the radios already
             // up. The long press transition covers the case where the
-            // animation itself outlasts the OneButton long-press
-            // threshold (~800 ms).
+            // banner hold outlasts the OneButton long-press threshold
+            // (~800 ms).
             "hello"_s + longPress / factoryReset = "restart"_s,
             "hello"_s + done = "homing"_s,
 

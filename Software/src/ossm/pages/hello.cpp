@@ -1,6 +1,5 @@
 #include "hello.h"
 
-#include "SplashAnimation.h"
 #include "components/HeaderBar.h"
 #include "constants/Pins.h"
 #include "constants/Version.h"
@@ -19,7 +18,7 @@ namespace pages {
 
     /**
      * Debounced sample of the remote encoder switch, taken right after the
-     * splash animation completes. Holding the button at that moment is the
+     * splash banner is drawn. Holding the button at that moment is the
      * factory-reset gesture. A majority vote over a few samples keeps
      * contact bounce from wiping the configuration.
      */
@@ -64,18 +63,14 @@ namespace pages {
     static void drawHelloTask(void *pvParameters) {
         showHeaderIcons = false;
 
-        if (isDisplayAvailable()) {
-            for (int frame = 0; frame < ui::Splash::FRAME_COUNT; frame++) {
-                // Stop drawing if the machine left hello mid-splash (e.g. a
-                // factory-reset long press), so this task cannot fight the
-                // next page for the display.
-                if (!stateMachine->is("hello"_s)) break;
-                if (xSemaphoreTake(displayMutex, 100) == pdTRUE) {
-                    ui::drawSplashFrame(display.getU8g2(), frame, VERSION);
-                    refreshPage(true, true);
-                    xSemaphoreGive(displayMutex);
-                }
-                vTaskDelay(pdMS_TO_TICKS(ui::Splash::FRAME_DELAY_MS));
+        // Draw the static branding banner once. It stays on screen until
+        // the state machine leaves the hello state (the homing state does
+        // not draw, so the banner is held through homing as well).
+        if (isDisplayAvailable() && stateMachine->is("hello"_s)) {
+            if (xSemaphoreTake(displayMutex, 100) == pdTRUE) {
+                ui::drawSplashBanner(display.getU8g2(), VERSION);
+                refreshPage(true, true);
+                xSemaphoreGive(displayMutex);
             }
         }
 
@@ -91,12 +86,11 @@ namespace pages {
             runFactoryReset();
         }
 
-        // Bring up BLE, WiFi and the HTTP API while the finished splash is
-        // still on screen, so the services are ready before homing (and
-        // before the auto-boot into the stroke engine). The animation above
-        // is the minimum splash time: it is never cut short, but if the
-        // services are still coming up we hold the splash a little longer
-        // rather than moving on to homing early.
+        // Bring up BLE, WiFi and the HTTP API while the banner is still on
+        // screen, so the services are ready before homing (and before the
+        // auto-boot into the stroke engine). If the services are still
+        // coming up we hold the banner a little longer rather than moving
+        // on to homing early.
         startCommunicationServices();
         while (!communicationServicesReady()) {
             // Stop waiting if the machine left hello (e.g. a factory-reset
