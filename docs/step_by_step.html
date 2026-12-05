@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSSM Lite — CyborgTop Conversion Guide</title>
+  <link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css" />
+  <style>
+    main { max-width: 52rem; }
+
+    /* Site navbar — shared across all docs pages */
+    .sitenav {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--border, #ccc);
+      background: var(--accent-bg, #f5f7fa);
+      font-size: 0.9rem;
+    }
+    .sitenav .brand { margin-right: auto; font-weight: 700; text-decoration: none; color: var(--text, #212121); }
+    .sitenav .brand:hover, .sitenav .brand[aria-current="page"] { color: var(--accent, #384967); }
+    .sitenav .brand .x { height: 0.72em; width: 0.72em; vertical-align: baseline; fill: none; stroke: currentColor; stroke-width: 8; }
+    .sitenav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+    .sitenav ul a { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; text-decoration: none; color: var(--text-light, #555); }
+    .sitenav ul a:hover { color: var(--accent, #384967); }
+    .sitenav ul a[aria-current="page"] { background: var(--accent, #384967); color: var(--bg, #fff); font-weight: 600; }
+
+    /* Compact page header beneath the navbar */
+    body > header { padding-bottom: 1.2rem; }
+    body > header h1 { font-size: 2rem; margin: 1.2rem auto 0.4rem; }
+    body > header p { margin: 0.4rem auto 0; }
+
+    .status { border-left: 4px solid var(--accent, #384967); padding: 0.6rem 1rem; margin: 1rem 0; background: rgba(56, 73, 103, 0.06); }
+    .status.warning { border-left-color: #e65100; background: rgba(230, 81, 0, 0.07); }
+
+    pre.wiring { overflow: auto; font-size: 0.75rem; line-height: 1.4; }
+
+    figure { margin: 1.5rem 0; }
+    figure img { border-radius: 8px; }
+    figcaption { font-size: 0.85rem; color: var(--text-light, #555); margin-top: 0.4rem; }
+
+    ol.steps > li { margin-bottom: 0.8rem; }
+    ol.steps ol, ol.steps ul { margin-top: 0.4rem; }
+
+    html { scroll-behavior: smooth; }
+    h2[id], h3[id], h4[id] { scroll-margin-top: 1rem; }
+
+    .totop { float: right; font-size: 0.85rem; font-weight: 400; text-decoration: none; color: var(--text-light, #555); }
+    .totop:hover { color: var(--accent, #384967); }
+
+    #toc {
+      display: block;
+      border: 1px solid var(--border, #ccc);
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      margin-bottom: 1.5rem;
+      background: var(--bg, #fff);
+      font-size: 0.85rem;
+    }
+    #toc p { margin: 0 0 0.4rem; }
+    #toc ul { list-style: none; padding-left: 0; margin: 0; }
+    #toc ul ul { padding-left: 0.9rem; }
+    #toc li { margin: 0.15rem 0; }
+    #toc a { padding: 0; }
+
+    /* Wide screens: SimpleCSS's body is a 3-column grid with the content
+       centered in column 2. Place the TOC (a sibling of the main element)
+       in the right-hand track on the same row, so it starts level with the body
+       text below the header, then sticks 1rem from the viewport top once
+       the header scrolls away. Its grid area spans main's full height, so
+       it stays stuck for the whole page. Narrower screens keep it inline
+       above the content. */
+    @media (min-width: 80rem) {
+      #toc {
+        grid-column: 3;
+        grid-row: 3; /* row 1 navbar, row 2 header, row 3 body */
+        justify-self: start;
+        align-self: start;
+        position: sticky;
+        top: 1rem;
+        width: 15rem;
+        margin: 3rem 0 0 1.5rem;
+        max-height: calc(100vh - 2rem);
+        overflow: auto;
+      }
+    }
+  </style>
+</head>
+
+<body id="top">
+  <nav class="sitenav" aria-label="Site">
+    <a class="brand" href="index.html">CYBORGTOP <svg class="x" viewBox="0 0 100 100" role="img" aria-label="x"><path d="M3 3 97 97M97 3 3 97"/></svg> OSSM</a>
+    <ul>
+      <li><a href="step_by_step.html" aria-current="page">Start Here</a></li>
+      <li><a href="upload_firmware.html">Flash Firmware</a></li>
+      <li><a href="setup.html">Setup Tool</a></li>
+    </ul>
+  </nav>
+
+  <header>
+    <h1>Step-by-step: Converting your CyborgTop to OSSM</h1>
+  </header>
+
+  <nav id="toc" aria-label="Contents">
+    <p><strong>Contents</strong></p>
+    <ul>
+      <li><a href="#getting-started">Let's get started</a>
+        <ul>
+          <li><a href="#skills">Skills you'll need</a></li>
+          <li><a href="#items">Items you'll need</a></li>
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#wiring">Wiring</a></li>
+        </ul>
+      </li>
+      <li><a href="#step-by-step">Step-by-step</a>
+        <ul>
+          <li><a href="#act-1">Act 1: Prepare the machine</a></li>
+          <li><a href="#act-2">Act 2: Prepare the OSSM PCB</a></li>
+          <li><a href="#act-3">Act 3: Connect &amp; bench test</a></li>
+          <li><a href="#common-problems">Common problems</a></li>
+          <li><a href="#act-4">Act 4: Finish up</a></li>
+        </ul>
+      </li>
+    </ul>
+  </nav>
+
+  <main>
+    <h2 id="getting-started">Let's get started <a class="totop" href="#top" aria-label="Back to top">↑</a></h2>
+    <p>
+      Make sure you read through <strong>all</strong> of the steps below <strong>before</strong> starting.
+      Note this is just what I did for my build — feel free to do your own thing. Go nuts!
+    </p>
+
+    <div class="status warning">
+      <p><strong>⚠️ Warning</strong></p>
+      <p>
+        Following the steps in this guide involves making (mostly reversible) changes to the insides of
+        your CyborgTop machine. This will invalidate your warranty. You'll also be running code you found
+        on the internet on a powerful machine prodding your sensitive bits. Use common sense, make sure
+        you fully understand what you're doing, and if in doubt… ask!
+      </p>
+    </div>
+
+    <h3 id="skills">Skills you'll need <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <ul>
+      <li>A very basic knowledge of electronics — e.g. understanding the difference between +5V and GND,
+        knowing how to use a multimeter and how to strip wires.</li>
+      <li>Basic competency with a drill</li>
+      <li>Ability to flash firmware to the OSSM PCB (do it from source — it's more fun!)</li>
+    </ul>
+
+    <h3 id="items">Items you'll need <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>You'll need the following items in order to complete this guide:</p>
+    <ul>
+      <li>A CyborgTop machine (or, theoretically, anything with a stepper motor controller!)</li>
+      <li>An OSSM reference board (though in theory any ESP32-WROOM based dev board will probably be
+        fine. Probably.)</li>
+      <li>OSSM motor wiring harness (or something with a cable compatible with the connector on the
+        underside of the PCB, with reasonable lengths on the wires)</li>
+      <li>A means of supplying +5V to the mag switch on the OSSM. If you are running your OSSM PCB on
+        5V, you can use this directly. If you're running the PCB on 12V, you'll need something to
+        convert. In either case, use the Servo Power block (green) on the PCB to obtain the same
+        voltage you're providing into the barrel jack.</li>
+      <li>A means of connecting the limit switch to the GPIO 33 pin on the PCB (a length of appropriate-gauge
+        wire with a crimp connector on the end)</li>
+      <li>A drill with a suitable bit to put a nice clean hole in the side of the CyborgTop (12mm or so)</li>
+      <li>A few (small) terminal blocks, for connecting wires together (and putting things back if you
+        want to reverse your changes)</li>
+      <li>Cable ties to keep everything neat and away from moving parts</li>
+      <li>Optional: 3D printed enclosure for the board (see the 3dprint folder for some inspiration)</li>
+      <li>Optional: Self-adhesive Velcro strips to attach your PCB enclosure to the machine</li>
+      <li>Optional: Power button</li>
+      <li>Optional: A longer Cat6 cable — the default one provided with the OSSM remote isn't quite
+        long enough</li>
+    </ul>
+
+    <h3 id="overview">Overview <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>Let's spend a few moments covering what we're going to be doing here.
+      Your stock machine has a few key components:</p>
+    <ul>
+      <li><strong>48V power supply</strong> — provides power to the motor, motor controller and remote</li>
+      <li><strong>48V stepper motor</strong> — a powerful precision motor used to move the arm</li>
+      <li><strong>Motor controller</strong> — drives the stepper motor</li>
+      <li><strong>Limit switch</strong> — lets the remote know when the arm has homed to its minimum position</li>
+      <li><strong>Remote</strong> — provides instructions to the motor controller, +5V power to the limit
+        switch, and takes input from the switch so the machine can be homed.
+        <strong>This is the part we're going to replace</strong>.</li>
+    </ul>
+    <p>
+      Stepper motors like the one in your machine are relatively complex devices — they not only draw a
+      huge current, but also require a ton of complicated math to make them move the way you want,
+      hold their position and not drift over time. The motor controller in your CyborgTop is a
+      dedicated piece of hardware which reliably does exactly this. It receives instructions from the
+      remote in the form of 'pulse' and 'direction' messages, which are sent to the PUL +/- and DIR +/-
+      pins on the controller.
+    </p>
+    <p>
+      It's this mechanism we're going to borrow so the OSSM PCB can move the motor. This means we don't
+      need to modify your original remote in any way.
+    </p>
+    <p>
+      Your OSSM board is designed to drive up to a 24V motor. OSSM by default also does not use a limit
+      switch to find its home position — instead it measures the power draw of the motor to detect when
+      it begins to 'strain' against the backstop.
+    </p>
+    <p>
+      Because the CyborgTop motor is double the power the OSSM PCB can provide, we're going to bypass
+      the power supply feature of the PCB and instead power the motor directly. This means you'll need
+      to power the OSSM PCB separately from the CyborgTop through its barrel jack (unless you want to get
+      really creative and step down from 48V to ~5V for the OSSM PCB and limit switch. It's not worth
+      the hassle — just go for a second independent 12V/5V power supply!)
+    </p>
+    <p>
+      Because we're not going to be powering the motor through the OSSM PCB, it'll have no way to know
+      what power the motor is drawing… so we'll need to use the limit switch already present to let us
+      know when we're home — from the OSSM PCB's perspective the motor will always draw zero current.
+    </p>
+
+    <h3 id="wiring">Wiring <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>Here's how we're going to wire things up:</p>
+    <pre class="wiring">
+[+5V]=&gt;[PWR SW]=&gt;[OSSM PCB SERVO+]───[*]───[+5V   LIMIT SWITCH ]
+                 [         SERVO-]───[*]───[GND                ]
+                 [         GPIO33]─────────[SIGNAL             ]
+                 [               ]
+                 [           DIR-]─────────────────────────┐
+                 [           DIR+]───────────────────┐     │
+                 [           PUL-]─────────────┐     │     │
+                 [           PUL+]───────┐     │     │     │
+                                         │     │     │     │
+[Mains Power]===&gt;[PSU   GND]────────┐    │     │     │     │
+                 [     +48V]──┐     │    │     │     │     │
+                              │     │    │     │     │     │
+[Motor Controller            +48V  GND  PUL+  PUL-  DIR+  DIR- ]
+
+* If you use +12V to drive the OSSM PCB, like I do, you'll need a 12V -&gt; 5V level shifter here. I hide mine inside the CyborgTop, stuck on top of the stock PSU</pre>
+
+    <p>Here's how I've set up the inside of my machine:</p>
+    <figure>
+      <img src="ossm_internal_1.jpg" alt="Inside the converted CyborgTop machine, showing the motor controller, PSU and added wiring" />
+      <figcaption>Inside the machine — motor controller, PSU and the added OSSM wiring.</figcaption>
+    </figure>
+    <p>Key things:</p>
+    <ul>
+      <li>Your motor controller may look a little different — don't worry!</li>
+      <li>You might want to use terminal blocks instead of soldering wires (such as the limit switch
+        wiring) like I have, as it'll make it easier to reverse your changes later</li>
+      <li>I've got a level shifter in mine as my OSSM board runs off 12V — you'll only need that if you
+        need to step down to 5V from your OSSM PCB for the limit switch</li>
+    </ul>
+
+    <p>
+      Here's the outside of my machine — I've drilled a 12mm hole in the side panel to route the cables
+      into the back of the 3D printed enclosure:
+    </p>
+    <figure>
+      <img src="ossm_external_1.jpg" alt="Outside of the machine, with a 12mm hole in the side panel routing cables to the enclosure" />
+      <figcaption>Outside the machine — cables route through a 12mm hole in the side panel.</figcaption>
+    </figure>
+    <p>
+      Be careful about cable routing and placement — you'll want to keep your cables (especially the
+      limit switch signal cable) away from both the PSU and the stepper motor — otherwise you're likely
+      to get a lot of false limit readings while homing!
+    </p>
+
+    <p>Inside that enclosure, my setup looks like this:</p>
+    <figure>
+      <img src="ossm_external_2.jpg" alt="Inside the 3D printed enclosure, showing the OSSM PCB and wiring" />
+      <figcaption>Inside the 3D printed enclosure — the OSSM PCB and its wiring.</figcaption>
+    </figure>
+
+    <h2 id="step-by-step">Step-by-step <a class="totop" href="#top" aria-label="Back to top">↑</a></h2>
+    <p>Use the images and notes above to help you if you get stuck.</p>
+
+    <h3 id="act-1">Act 1: Prepare the CyborgTop machine <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>By the time you've finished these steps, you'll have the CyborgTop side of things ready.</p>
+    <ol class="steps">
+      <li>Disconnect your stock remote and set it aside. You won't need it again!</li>
+      <li>Remove the left (viewed from the front of the machine) side panel from your machine (not the
+        panel with the power connection on it!)</li>
+      <li>Disconnect the large green plug from the motor controller. Leave the power connector attached.</li>
+      <li>Make a note of which pins are DIR+/- and PUL+/-, and make sure you've got the right wires in
+        the right place with respect to the connector on the OSSM wiring harness, then plug the
+        connector into your motor controller.</li>
+      <li>Cut the cable from your limit switch to give you plenty of length to play with.</li>
+      <li>Tidy up the original motor controller wires and the remaining original limit switch wiring
+        with a cable tie and secure somewhere out of the way of any moving parts (important!)</li>
+      <li>Strip the cable leading to your limit switch — this will expose three wires:
+        <ul>
+          <li>Blue is GND</li>
+          <li>Brown is +5V</li>
+          <li>Black is SIGNAL</li>
+        </ul>
+      </li>
+      <li>Attach all three to a terminal block. Add extra wires long enough to route through to the
+        OSSM PCB.</li>
+      <li>Cable tie the cable as shown above — you want to keep the signal wire far away from the power
+        supply and motor, and any moving parts.</li>
+      <li>Make a note of the current positions of the DIP switches on the motor controller. You'll need
+        to set them back to this if you want to reverse your changes.</li>
+      <li>Set your DIP switches to: <code>01111000</code> (800 pul/rev, ccw, pul+dir mode, 0ms delay).
+        <strong>⚠️ This is critical — without this your machine will not function correctly!</strong></li>
+      <li>You've now prepared the insides of the machine. Time to prepare the OSSM board.</li>
+    </ol>
+
+    <h3 id="act-2">Act 2: Prepare the OSSM PCB <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>When you've finished these steps, you'll have an OSSM PCB flashed with the firmware.</p>
+    <ol class="steps">
+      <li>Connect the OSSM remote, then plug your OSSM PCB into your computer. It should power up and
+        moan about homing.</li>
+      <li>Check that the board shows up as a COM port. Make a note of the COM port number.</li>
+      <li>Head over to the <a href="upload_firmware.html">firmware flashing page</a> and flash the
+        firmware to your OSSM PCB.</li>
+      <li>After flashing, reset the settings to safe defaults:
+        <ol>
+          <li>Unplug the USB from the OSSM PCB</li>
+          <li>Hold the button on the OSSM remote</li>
+          <li>Plug the USB cable back in (keep the button held!)</li>
+          <li>You'll see a message on the OSSM remote after a few seconds letting you know everything
+            has been reset</li>
+          <li>Release the button and the OSSM PCB will reboot</li>
+          <li>It'll moan about homing again</li>
+        </ol>
+      </li>
+      <li>Your OSSM PCB is now ready. Next up is a bench test to make sure everything works.</li>
+    </ol>
+
+    <h3 id="act-3">Act 3: Connect it all up and bench test <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>It's time to make sure everything works before you finish up.</p>
+    <div class="status warning">
+      <p><strong>⚠️ Follow this section carefully so you don't damage your machine.</strong></p>
+    </div>
+    <ol class="steps">
+      <li>Put your OSSM PCB next to your machine and connect everything up:
+        <ul>
+          <li>Limit switch +5V to SERVO+</li>
+          <li>Limit switch GND to SERVO-</li>
+          <li>Limit switch SIGNAL to GPIO 33 (be careful — it's the second pin from the left in the
+            IO33 row)</li>
+          <li>Wiring harness JST connector to the DIR+/- PUL+/- connector on the PCB (double-check the
+            wires are correct for your motor controller!)</li>
+          <li>Connect the OSSM remote</li>
+          <li>Connect (but do NOT switch on yet) the power for your OSSM PCB</li>
+          <li>Make sure power to your CyborgTop machine is DISCONNECTED so the motor is UNPOWERED
+            (important!)</li>
+        </ul>
+      </li>
+      <li>Check your limit switch works correctly:
+        <ul>
+          <li>Manually move the arm on the CyborgTop away from the home position (10cm or so)</li>
+          <li>Power on the OSSM PCB. Wait for <code>Homing...</code> to appear on the screen</li>
+          <li>Manually move the arm on the CyborgTop to the home position, so the limit switch is
+            engaged</li>
+          <li>The OSSM should report homed and display the main pattern screen</li>
+        </ul>
+      </li>
+      <li>Check motor control:
+        <ul>
+          <li>Power everything off</li>
+          <li>Move the arm on the CyborgTop machine away from the home position</li>
+          <li>Connect power to your CyborgTop machine and switch on. Your machine should power on but
+            nothing should move.</li>
+          <li>Power on the OSSM PCB</li>
+          <li>The arm should slowly move to the home position</li>
+          <li>The OSSM remote should show a successful homing</li>
+        </ul>
+      </li>
+      <li>You're done! It works!</li>
+    </ol>
+
+    <h4 id="common-problems">Common problems <a class="totop" href="#top" aria-label="Back to top">↑</a></h4>
+    <p>
+      <strong>Homing stops short of the home position:</strong> The mag switches are quite sensitive.
+      Make sure the arm on the machine is close to home before powering on.
+    </p>
+    <p>
+      <strong>The arm moves, but homing fails:</strong> Your limit switch is probably not wired up
+      correctly — check you've got the wires the right way around and your SIGNAL cable is connected
+      to the right GPIO pin.
+    </p>
+    <p>
+      <strong>The arm moves in the wrong direction when homing:</strong> Check your DIR pins are the
+      right way around.
+    </p>
+    <p>
+      <strong>The arm doesn't move:</strong> Check you've got power to your motor controller (there
+      should be a light on it!), the DIP switches are right, and your DIR+/- and PUL+/- pins are
+      correctly connected.
+    </p>
+
+    <h3 id="act-4">Act 4: Finish up <a class="totop" href="#top" aria-label="Back to top">↑</a></h3>
+    <p>Now you know everything works, it's time to finish everything off.</p>
+    <ol class="steps">
+      <li>Decide where you want to drill a hole through your side panel. Take into account where the
+        wires will go, and where you want the box to sit on the outside of the machine. I mount mine
+        just underneath the ventilation holes on the side panel.</li>
+      <li>Drill a hole and remove any burrs.</li>
+      <li>Install the OSSM PCB, power switch and enclosure wiring into the enclosure.</li>
+      <li>Disconnect any cables from your OSSM PCB and route them through the hole in the panel and
+        bottom of the enclosure.</li>
+      <li>Reconnect everything to the OSSM PCB.</li>
+      <li>Put Velcro strips on the back of the enclosure, then attach it to the side panel.</li>
+      <li>Tidy up any spare wire length and put the lid on the enclosure.</li>
+      <li>Give everything one last test on your bench.</li>
+      <li>You're done! Happy buggering! 🎉</li>
+    </ol>
+  </main>
+</body>
+
+</html>

@@ -13,39 +13,105 @@
     pre code { word-break: normal; }
     td code, th code { font-size: 0.8rem; }
     .props { white-space: nowrap; }
-    nav#toc ol { columns: 2; }
+    html { scroll-behavior: smooth; }
+    h2[id], h3[id], h4[id] { scroll-margin-top: 1rem; }
+
+    #toc {
+      display: block;
+      border: 1px solid var(--border, #ccc);
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      margin-bottom: 1.5rem;
+      background: var(--bg, #fff);
+      font-size: 0.85rem;
+    }
+    #toc p { margin: 0 0 0.4rem; }
+    #toc ul { list-style: none; padding-left: 0; margin: 0; }
+    #toc ul ul { padding-left: 0.9rem; }
+    #toc li { margin: 0.15rem 0; }
+    #toc a { padding: 0; }
+
+    /* Wide screens: place the TOC (a sibling of the main element) in the
+       right-hand track of SimpleCSS's body grid, level with the body text;
+       it sticks 1rem from the viewport top once the header scrolls away.
+       Narrower screens keep it inline above the content. */
+    @media (min-width: 80rem) {
+      #toc {
+        grid-column: 3;
+        grid-row: 3; /* row 1 navbar, row 2 header, row 3 body */
+        justify-self: start;
+        align-self: start;
+        position: sticky;
+        top: 1rem;
+        width: 15rem;
+        margin: 3rem 0 0 1.5rem;
+        max-height: calc(100vh - 2rem);
+        overflow: auto;
+      }
+    }
     .note { border-left: 4px solid var(--accent); padding-left: 1rem; }
+
+    /* Site navbar — shared across all docs pages */
+    .sitenav {
+      grid-column: 1 / -1;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem;
+      padding: 0.5rem 1rem;
+      border-bottom: 1px solid var(--border, #ccc);
+      background: var(--accent-bg, #f5f7fa);
+      font-size: 0.9rem;
+    }
+    .sitenav .brand { margin-right: auto; font-weight: 700; text-decoration: none; color: var(--text, #212121); }
+    .sitenav .brand:hover, .sitenav .brand[aria-current="page"] { color: var(--accent, #384967); }
+    .sitenav .brand .x { height: 0.72em; width: 0.72em; vertical-align: baseline; fill: none; stroke: currentColor; stroke-width: 8; }
+    .sitenav ul { display: flex; flex-wrap: wrap; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
+    .sitenav ul a { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; text-decoration: none; color: var(--text-light, #555); }
+    .sitenav ul a:hover { color: var(--accent, #384967); }
+    .sitenav ul a[aria-current="page"] { background: var(--accent, #384967); color: var(--bg, #fff); font-weight: 600; }
+
+    /* Compact page header beneath the navbar */
+    body > header { padding-bottom: 1.2rem; }
+    body > header h1 { font-size: 2rem; margin: 1.2rem auto 0.4rem; }
+    body > header p { margin: 0.4rem auto 0; }
   </style>
 </head>
 
 <body>
+  <nav class="sitenav" aria-label="Site">
+    <a class="brand" href="index.html">CYBORGTOP <svg class="x" viewBox="0 0 100 100" role="img" aria-label="x"><path d="M3 3 97 97M97 3 3 97"/></svg> OSSM</a>
+    <ul>
+      <li><a href="step_by_step.html">Start Here</a></li>
+      <li><a href="upload_firmware.html">Flash Firmware</a></li>
+      <li><a href="setup.html">Setup Tool</a></li>
+    </ul>
+  </nav>
+
   <header>
-    <h1>OSSM Lite — BLE API Reference</h1>
+    <h1>BLE API Reference</h1>
     <p>Everything a developer needs to talk to the device over Bluetooth Low Energy.</p>
   </header>
 
-  <main>
-    <nav id="toc">
-      <strong>Contents</strong>
-      <ol>
-        <li><a href="#overview">Overview</a></li>
-        <li><a href="#transport">Transport &amp; connection</a></li>
-        <li><a href="#conventions">Value conventions</a></li>
-        <li><a href="#services">Service map</a></li>
-        <li><a href="#commands">The command mechanism</a></li>
-        <li><a href="#runtime">OSSM service — runtime characteristics</a></li>
-        <li><a href="#config">OSSM service — configuration characteristics</a></li>
-        <li><a href="#advanced">Advanced Penetration characteristics</a></li>
-        <li><a href="#legacy">Legacy service characteristics</a></li>
-        <li><a href="#fleshy">Fleshy service (binary streaming)</a></li>
-        <li><a href="#devinfo">Device Information service</a></li>
-        <li><a href="#state">State &amp; notifications</a></li>
-        <li><a href="#patterns">Stroke pattern reference</a></li>
-        <li><a href="#quirks">Quirks &amp; gotchas</a></li>
-        <li><a href="#flow">Minimal provisioning session</a></li>
-      </ol>
-    </nav>
+  <nav id="toc" aria-label="Contents">
+    <p><strong>Contents</strong></p>
+    <ul>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#transport">Transport &amp; connection</a></li>
+      <li><a href="#conventions">Value conventions</a></li>
+      <li><a href="#services">Service map</a></li>
+      <li><a href="#commands">Command mechanism</a></li>
+      <li><a href="#runtime">Runtime characteristics</a></li>
+      <li><a href="#config">Configuration characteristics</a></li>
+      <li><a href="#advanced">Advanced Penetration</a></li>
+      <li><a href="#legacy">Legacy characteristics</a></li>
+      <li><a href="#fleshy">Fleshy (binary streaming)</a></li>
+      <li><a href="#devinfo">Device Information</a></li>
+      <li><a href="#state">State &amp; notifications</a></li>
+      <li><a href="#patterns">Stroke pattern reference</a></li>
+      <li><a href="#quirks">Quirks &amp; gotchas</a></li>
+      <li><a href="#flow">Provisioning session</a></li>
+    </ul>
+  </nav>
 
+  <main>
     <h2 id="overview">Overview</h2>
     <p>
       The OSSM Lite firmware (ESP32, NimBLE stack) exposes a GATT server with four services. It is designed so that
