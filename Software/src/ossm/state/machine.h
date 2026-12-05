@@ -49,12 +49,21 @@ struct OSSMStateMachine {
 
             "menu"_s / (drawMenu) = "menu.idle"_s,
 
+            "menu.idle"_s + buttonPress[(isOption(Menu::RootMode))] / (enterModeMenu) = "menu.idle"_s,
+            "menu.idle"_s + buttonPress[(isOption(Menu::RootSettings))] / (enterSettingsMenu) = "menu.idle"_s,
+            
             "menu.idle"_s + buttonPress[(isOption(Menu::StrokeEngine))] = "strokeEngine"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::Streaming))] = "streaming"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::AdvancedPenetration))] = "advancedPenetration"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::Restart))] = "restart"_s,
+            "menu.idle"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
+            "menu.idle"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.idle"_s,
+            "menu.idle"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
             "menu.idle"_s + doubleBoardPress / reverseRail = "menu.idle"_s,
+            
+            // Long press inside a submenu (Mode/Settings) goes back one level
+            // to the root. At the root a long press is a no-op.
+            "menu.idle"_s + longPress[isMenuSubmenu] / returnToRootMenu = "menu.idle"_s,
 
             "advancedPenetration"_s [isNotHomed] = "homing"_s,
             "advancedPenetration"_s [isPreflightSafe] / (startAdvancedPenetration) = "advancedPenetration.idle"_s,
@@ -127,6 +136,10 @@ struct OSSMStateMachine {
             "wifi.idle"_s + done / stopWifiPortal = "menu"_s,
             "wifi.idle"_s + buttonPress / stopWifiPortal = "menu"_s,
             "wifi.idle"_s + longPress / resetWiFi = "restart"_s,
+            
+            "wifiInfo"_s / drawWiFiInfo = "wifiInfo.idle"_s,
+            "wifiInfo.idle"_s + buttonPress = "menu"_s,
+            "wifiInfo.idle"_s + longPress = "menu"_s,
 
             "error"_s / drawError = "error.idle"_s,
             "error.idle"_s + buttonPress / restart = X,

@@ -22,3 +22,5 @@ Menu ossmGetMenuOption() { return menuState.currentOption; }
 bool ossmIsCalibrationOption() { return settings.pattern == StrokePatterns::Calibration; }
 
 bool ossmIsWiFiConnected() { return WiFi.status() == WL_CONNECTED; }
+
+bool ossmIsMenuSubmenu() { return menuState.context != MenuContextRoot; }

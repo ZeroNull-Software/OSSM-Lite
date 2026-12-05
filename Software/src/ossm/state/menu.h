@@ -6,8 +6,15 @@
 /**
  * Menu state - tracks current menu selection
  */
+enum MenuContext {
+    MenuContextRoot,
+    MenuContextMode,
+    MenuContextSettings
+};
+
 struct MenuState {
-    Menu currentOption = Menu::AdvancedPenetration;
+    Menu currentOption = Menu::RootMode;
+    MenuContext context = MenuContextRoot;
 };
 
 extern MenuState menuState;
