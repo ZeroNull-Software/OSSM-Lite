@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSSM Lite — Device Setup</title>
+  <link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css" />
+  <style>
+    main { max-width: 52rem; }
+
+    #connectionBar {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      border: 1px solid var(--border, #ccc);
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      margin-bottom: 1.5rem;
+    }
+    #connectionStatus::before { content: "● "; }
+    #connectionStatus.ok::before { color: #2e7d32; }
+    #connectionStatus.warn::before { color: #e65100; }
+    #connectionBar button { margin: 0 0 0 auto; padding: 0.4rem 1rem; }
+
+    .field {
+      margin-bottom: 1.4rem;
+      padding: 0.25rem 0.4rem 0.25rem 0.65rem;
+      border-radius: 6px;
+      box-shadow: inset 3px 0 0 transparent;
+    }
+    .field.dirty { background: rgba(255, 196, 0, 0.12); box-shadow: inset 3px 0 0 #d9a400; }
+    .inputrow { display: flex; gap: 0.5rem; align-items: center; }
+    .inputrow input, .inputrow select { flex: 1; width: auto; margin: 0; }
+    button.reset {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.8rem;
+      background: transparent;
+      color: inherit;
+      border: 1px solid var(--border, #ccc);
+      border-radius: 6px;
+    }
+    button.reset:hover { border-color: var(--accent, #384967); }
+    .field > label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select { width: 100%; margin: 0; }
+    .checkboxrow { display: flex; align-items: center; gap: 0.6rem; }
+    .checkboxrow label { margin: 0; font-weight: 600; }
+    .checkboxrow input { width: 1.2rem; height: 1.2rem; margin: 0; }
+    .meta { margin-top: 0.25rem; }
+    .meta small { display: block; color: var(--text-light, #555); }
+    .meta code { display: block; font-size: 0.7rem; color: var(--text-light, #888); word-break: break-all; }
+    .error { color: #b00020; font-size: 0.85rem; margin-top: 0.25rem; }
+    input[aria-invalid="true"], select[aria-invalid="true"] { border-color: #b00020; }
+
+    .actions { display: flex; gap: 1rem; margin: 1.5rem 0; }
+    .actions button { min-width: 8rem; }
+
+    pre#log {
+      max-height: 22rem;
+      overflow: auto;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    dialog { max-width: 34rem; border-radius: 10px; }
+    dialog::backdrop { background: rgb(0 0 0 / 45%); }
+    dialog .dialog-actions { display: flex; gap: 0.8rem; justify-content: flex-end; margin-top: 1rem; }
+    dialog .dialog-actions button { margin: 0; }
+    .spinner-row { display: flex; align-items: center; gap: 0.7rem; }
+    .spinner {
+      width: 1.1rem; height: 1.1rem;
+      border: 2px solid var(--border, #ccc);
+      border-top-color: var(--accent, #384967);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex: 0 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>OSSM Lite — Device Setup</h1>
+    <p>Provision and tune a device over Bluetooth. For the underlying protocol see the
+      <a href="ble_api.html">BLE API reference</a>.</p>
+  </header>
+
+  <main>
+    <noscript><p><strong>This page needs JavaScript to talk to the device over Web Bluetooth.</strong></p></noscript>
+
+    <section id="connectionBar" aria-live="polite">
+      <span id="connectionStatus" class="warn">Not connected</span>
+      <button id="reconnectButton" type="button" hidden>Connect…</button>
+    </section>
+
+    <form id="settingsForm" novalidate>
+      <!-- fields are rendered from the SETTINGS table in the script below -->
+    </form>
+
+    <div class="actions">
+      <button id="writeButton" type="button" disabled>Write</button>
+    </div>
+
+    <h2>Log</h2>
+    <pre id="log" aria-live="polite"></pre>
+  </main>
+
+  <dialog id="connectDialog" aria-labelledby="connectDialogTitle">
+    <div id="dialogPrompt">
+      <h2 id="connectDialogTitle">Connect to a device</h2>
+      <p>
+        Pick your OSSM from the browser's device chooser. The device only advertises while it is at rest —
+        make sure it is powered on and sitting on its idle/menu screen.
+      </p>
+      <p>
+        All settings are read from the device while connecting. Fields you change are highlighted, and
+        <strong>Write</strong> only sends the values you actually changed.
+      </p>
+      <div class="dialog-actions">
+        <button id="cancelConnectButton" type="button" class="secondary">Not now</button>
+        <button id="connectButton" type="button">Connect…</button>
+      </div>
+    </div>
+    <div id="dialogBusy" hidden>
+      <h2>Connecting…</h2>
+      <p class="spinner-row">
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="busyText">Working…</span>
+      </p>
+    </div>
+  </dialog>
+  <script>
+    "use strict";
+
+    // ---------------------------------------------------------------------
+    // Settings table
+    //
+    // One entry per OSSM-service configuration characteristic (GPIO and WiFi
+    // are handled elsewhere). Each entry knows its UUID, input type, how to
+    // validate a value and what it means. The form below is rendered from
+    // this table — to support a new characteristic, add a row here.
+    // ---------------------------------------------------------------------
+    const OSSM_SERVICE = "4f53534d-0000-0000-0000-000000000000";
+
+    const SETTINGS = [
+      {
+        key: "deviceName",
+        group: "Device identity",
+        label: "Device name",
+        uuid: "4f53534d-436f-6e66-6967-52656e616d65",
+        type: "text",
+        default: "CYBORGTOP",
+        hint: "The name the device advertises over BLE (and shows on its screen). " +
+              "Maximum 8 characters — longer names are truncated by the firmware. " +
+              "Takes effect after the next restart.",
+        validate: (v) => {
+          if (v.length === 0) return "Name must not be empty.";
+          if (v.length > 8) return "Name must be 8 characters or fewer.";
+          return null;
+        },
+      },
+      {
+        key: "homingType",
+        group: "Rail & homing",
+        label: "Homing type",
+        uuid: "4f53534d-436f-6e66-6967-486f6d696e67",
+        type: "select",
+        options: [
+          { value: "0", label: "0 — None (no homing sensor)" },
+          { value: "1", label: "1 — Default" },
+          { value: "2", label: "2 — Single sided" },
+          { value: "3", label: "3 — Double tap" },
+        ],
+        default: "2",
+        hint: "How the rail finds its zero position on boot. Pick the method that " +
+              "matches the sensors fitted to your rail.",
+        validate: (v) => ["0", "1", "2", "3"].includes(v) ? null : "Choose a homing type.",
+      },
+      {
+        key: "railLength",
+        group: "Rail & homing",
+        label: "Rail length (mm)",
+        uuid: "4f53534d-436f-6e66-6967-4c656e677468",
+        type: "number",
+        min: 50, max: 500, step: 1,
+        default: "400",
+        hint: "Usable travel of the rail in millimetres. The firmware clamps this " +
+              "to 50–500 mm. Positions everywhere in the API are percentages of this length.",
+        validate: numberValidator(50, 500),
+      },
+      {
+        key: "reHome",
+        group: "Rail & homing",
+        label: "Re-home between modes",
+        uuid: "4f53534d-436f-6e66-6967-5265486f6d65",
+        type: "checkbox",
+        default: "false",
+        hint: "When enabled the rail re-runs its homing procedure every time you " +
+              "switch play mode, instead of trusting the last known position.",
+        validate: () => null,
+      },
+      {
+        key: "invert",
+        group: "Rail & homing",
+        label: "Invert rail direction",
+        uuid: "4f53534d-436f-6e66-6967-496e76657274",
+        type: "checkbox",
+        default: "false",
+        hint: "Flips the motor direction. Set this if the rail homes or moves the " +
+              "wrong way for how your motor is mounted.",
+        validate: () => null,
+      },
+      {
+        key: "homingSpeed",
+        group: "Rail & homing",
+        label: "Homing speed",
+        uuid: "4f53534d-436f-6e66-6967-537064486f6d",
+        type: "number",
+        min: 10, max: 40, step: 1,
+        default: "25",
+        hint: "Speed used while searching for the home sensor. The firmware clamps " +
+              "this to 10–40. Lower is more repeatable, higher is faster.",
+        validate: numberValidator(10, 40),
+      },
+      {
+        key: "sensorLimit",
+        group: "Rail & homing",
+        label: "Sensor limit",
+        uuid: "4f53534d-436f-6e66-6967-53656e736f72",
+        type: "number",
+        min: 0, max: 100, step: 0.1,
+        default: "2.5",
+        hint: "Trigger distance of the homing sensor, used when measuring the rail " +
+              "on first homing.",
+        validate: numberValidator(0, 100),
+      },
+      {
+        key: "maxRPM",
+        group: "Motor & belt",
+        label: "Motor max RPM",
+        uuid: "4f53534d-436f-6e66-6967-4d415852504d",
+        type: "number",
+        min: 1, max: 2000, step: 1,
+        default: "300",
+        hint: "Top speed of the motor in revolutions per minute. Together with the " +
+              "pulley and belt it defines the maximum belt speed " +
+              "(rpm / 60 × pulley teeth × belt pitch mm/s).",
+        validate: numberValidator(1, 2000),
+      },
+      {
+        key: "stepsPerRev",
+        group: "Motor & belt",
+        label: "Steps per revolution",
+        uuid: "4f53534d-436f-6e66-6967-535445505052",
+        type: "number",
+        min: 1, max: 51200, step: 1,
+        default: "800",
+        hint: "Stepper steps per full revolution including microstepping " +
+              "(e.g. 800 for a 200-step motor at 4× microstepping).",
+        validate: numberValidator(1, 51200),
+      },
+      {
+        key: "pulleyTeeth",
+        group: "Motor & belt",
+        label: "Pulley teeth",
+        uuid: "4f53534d-436f-6e66-6967-50554c4c4559",
+        type: "number",
+        min: 1, max: 200, step: 1,
+        default: "30",
+        hint: "Number of teeth on the drive pulley attached to the motor.",
+        validate: numberValidator(1, 200),
+      },
+      {
+        key: "beltPitch",
+        group: "Motor & belt",
+        label: "Belt pitch (mm)",
+        uuid: "4f53534d-436f-6e66-6967-425049544348",
+        type: "number",
+        min: 0.5, max: 20, step: 0.1,
+        default: "5",
+        hint: "Distance between belt teeth in millimetres (e.g. 2 for GT2, 5 for " +
+              "HTD-5M). Steps per mm are derived as steps-per-rev / (teeth × pitch).",
+        validate: numberValidator(0.5, 20),
+      },
+      {
+        key: "maxAcceleration",
+        group: "Motor & belt",
+        label: "Max acceleration (mm/s²)",
+        uuid: "4f53534d-436f-6e66-6967-4d414343454c",
+        type: "number",
+        min: 1, max: 100000, step: 100,
+        default: "10000",
+        hint: "Upper limit for motor acceleration. Higher feels snappier but can " +
+              "make the stepper miss steps — back off if motion is unreliable.",
+        validate: numberValidator(1, 100000),
+      },
+      {
+        key: "speedCurve",
+        group: "Motion tuning",
+        label: "Speed curve",
+        uuid: "4f53534d-436f-6e66-6967-537064437276",
+        type: "number",
+        min: 0.1, max: 5, step: 0.05,
+        default: "0.8",
+        hint: "Exponent that shapes how the 0–100 % speed setting maps to actual " +
+              "motor speed. Below 1 feels more linear; above 1 keeps low speeds " +
+              "slower for longer.",
+        validate: numberValidator(0.1, 5),
+      },
+    ];
+
+    // Shared validator for numeric fields: must be a finite number within
+    // [min, max]. Returns a function so the SETTINGS table stays declarative.
+    function numberValidator(min, max) {
+      return (v) => {
+        if (v.trim() === "") return "This field is required.";
+        const n = Number(v);
+        if (!Number.isFinite(n)) return "Enter a valid number.";
+        if (n < min || n > max) return `Must be between ${min} and ${max}.`;
+        return null;
+      };
+    }
+
+    // ---------------------------------------------------------------------
+    // Small helpers
+    // ---------------------------------------------------------------------
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+
+    const connectDialog = document.getElementById("connectDialog");
+    const connectionStatus = document.getElementById("connectionStatus");
+    const reconnectButton = document.getElementById("reconnectButton");
+    const writeButton = document.getElementById("writeButton");
+    const logEl = document.getElementById("log");
+    const form = document.getElementById("settingsForm");
+
+    function log(message) {
+      const time = new Date().toLocaleTimeString();
+      logEl.textContent += `[${time}] ${message}\n`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    const inputFor = (setting) => document.getElementById("field-" + setting.key);
+    const errorFor = (setting) => document.getElementById("error-" + setting.key);
+
+    function getFieldValue(setting) {
+      const input = inputFor(setting);
+      return setting.type === "checkbox"
+        ? (input.checked ? "true" : "false")
+        : input.value.trim();
+    }
+
+    function setFieldValue(setting, text) {
+      const input = inputFor(setting);
+      if (setting.type === "checkbox") {
+        const lower = text.toLowerCase();
+        input.checked = lower === "true" || lower === "1";
+      } else {
+        input.value = text;
+      }
+    }
+
+    // Validate one field and show/clear its inline error.
+    function validateField(setting) {
+      const message = setting.validate(getFieldValue(setting));
+      const errorEl = errorFor(setting);
+      errorEl.textContent = message || "";
+      errorEl.hidden = !message;
+      inputFor(setting).setAttribute("aria-invalid", message ? "true" : "false");
+      return !message;
+    }
+
+    // ---------------------------------------------------------------------
+    // Change tracking
+    //
+    // Every value read from (or confirmed written to) the device becomes the
+    // field's baseline. A field whose current value differs from its baseline
+    // is "dirty": it gets highlighted, a Reset button, and counts towards the
+    // Write button. Write only sends dirty fields.
+    // ---------------------------------------------------------------------
+    const baseline = {}; // key -> last value known to be on the device
+    let busy = false;
+
+    function isDirty(setting) {
+      return baseline[setting.key] != null &&
+             getFieldValue(setting) !== baseline[setting.key];
+    }
+
+    function dirtySettings() {
+      return SETTINGS.filter(isDirty);
+    }
+
+    function updateWriteButton() {
+      const count = dirtySettings().length;
+      writeButton.disabled = busy || !connected || count === 0;
+      if (busy) writeButton.textContent = "Writing…";
+      else if (count > 0) writeButton.textContent = `Write (${count})`;
+      else writeButton.textContent = "Write";
+    }
+
+    function refreshDirtyState(setting) {
+      const dirty = isDirty(setting);
+      inputFor(setting).closest(".field").classList.toggle("dirty", dirty);
+      document.getElementById("reset-" + setting.key).hidden = !dirty;
+      updateWriteButton();
+    }
+
+    // ---------------------------------------------------------------------
+    // Build the form from the SETTINGS table
+    // ---------------------------------------------------------------------
+    function renderForm() {
+      const groups = [];
+      for (const s of SETTINGS) {
+        if (!groups.includes(s.group)) groups.push(s.group);
+      }
+
+      for (const group of groups) {
+        const fieldset = document.createElement("fieldset");
+        const legend = document.createElement("legend");
+        legend.textContent = group;
+        fieldset.append(legend);
+
+        for (const s of SETTINGS.filter((x) => x.group === group)) {
+          fieldset.append(renderField(s));
+        }
+        form.append(fieldset);
+      }
+    }
+
+    function renderField(s) {
+      const row = document.createElement("div");
+      row.className = "field";
+
+      const label = document.createElement("label");
+      label.setAttribute("for", "field-" + s.key);
+      label.textContent = s.label;
+
+      let input;
+      if (s.type === "select") {
+        input = document.createElement("select");
+        for (const option of s.options) {
+          const el = document.createElement("option");
+          el.value = option.value;
+          el.textContent = option.label;
+          input.append(el);
+        }
+      } else if (s.type === "checkbox") {
+        input = document.createElement("input");
+        input.type = "checkbox";
+      } else {
+        input = document.createElement("input");
+        input.type = s.type === "number" ? "number" : "text";
+        if (s.type === "number") {
+          if (s.min != null) input.min = s.min;
+          if (s.max != null) input.max = s.max;
+          if (s.step != null) input.step = s.step;
+        }
+        if (s.type === "text") input.maxLength = 8;
+        input.placeholder = "default: " + s.default;
+      }
+      input.id = "field-" + s.key;
+      input.name = s.key;
+      // Show the firmware default until the first read from a device.
+      if (s.type === "checkbox") {
+        input.checked = s.default === "true";
+      } else if (s.type !== "text") {
+        input.value = s.default;
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const hint = document.createElement("small");
+      hint.textContent = s.hint;
+      const uuid = document.createElement("code");
+      uuid.textContent = s.uuid;
+      meta.append(hint, uuid);
+
+      const error = document.createElement("div");
+      error.className = "error";
+      error.id = "error-" + s.key;
+      error.hidden = true;
+
+      const reset = document.createElement("button");
+      reset.type = "button";
+      reset.id = "reset-" + s.key;
+      reset.className = "reset";
+      reset.textContent = "Reset";
+      reset.title = "Restore the value last read from the device";
+      reset.hidden = true;
+      reset.addEventListener("click", () => {
+        setFieldValue(s, baseline[s.key]);
+        validateField(s);
+        refreshDirtyState(s);
+        log(`  reset ${s.label}`);
+      });
+
+      if (s.type === "checkbox") {
+        const wrap = document.createElement("div");
+        wrap.className = "checkboxrow";
+        wrap.append(input, label, reset);
+        row.append(wrap);
+      } else {
+        const wrap = document.createElement("div");
+        wrap.className = "inputrow";
+        wrap.append(input, reset);
+        row.append(label, wrap);
+      }
+      row.append(meta, error);
+
+      // Track edits: re-validate a flagged field, update the changed mark.
+      const onEdit = () => {
+        if (input.getAttribute("aria-invalid") === "true") validateField(s);
+        refreshDirtyState(s);
+      };
+      input.addEventListener("input", onEdit);
+      input.addEventListener("change", onEdit);
+      return row;
+    }
+    // ---------------------------------------------------------------------
+    // Bluetooth connection
+    // ---------------------------------------------------------------------
+    let connected = false;
+    let connecting = false;
+    let device = null;
+    let server = null;
+    let service = null;
+    const chars = {}; // key -> BluetoothRemoteGATTCharacteristic
+
+    function setConnectionUI(isConnected, name) {
+      connected = isConnected;
+      connectionStatus.textContent = isConnected
+        ? `Connected to ${name}`
+        : "Not connected";
+      connectionStatus.className = isConnected ? "ok" : "warn";
+      reconnectButton.hidden = isConnected;
+      updateWriteButton();
+    }
+
+    // The dialog has two faces: the initial prompt, and a busy panel shown
+    // while we request/attach/read. Esc is ignored during the busy phase so
+    // the dialog can't be torn down mid-connect.
+    function showConnectBusy(text) {
+      document.getElementById("dialogPrompt").hidden = true;
+      document.getElementById("dialogBusy").hidden = false;
+      document.getElementById("busyText").textContent = text;
+      if (!connectDialog.open) connectDialog.showModal();
+    }
+
+    function showConnectPrompt() {
+      document.getElementById("dialogBusy").hidden = true;
+      document.getElementById("dialogPrompt").hidden = false;
+    }
+
+    async function connect() {
+      connecting = true;
+      showConnectBusy("Waiting for device selection…");
+      try {
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [OSSM_SERVICE] }],
+        });
+        device.addEventListener("gattserverdisconnected", onDisconnected);
+
+        showConnectBusy(`Connecting to ${device.name || "device"}…`);
+        log(`Connecting to ${device.name || device.id}…`);
+        server = await device.gatt.connect();
+        service = await server.getPrimaryService(OSSM_SERVICE);
+
+        // Resolve every characteristic up front so a missing one fails here
+        // (with a clear log line) rather than mid-write.
+        for (const s of SETTINGS) {
+          chars[s.key] = await service.getCharacteristic(s.uuid);
+        }
+
+        // Read the current configuration as part of connecting, so the form
+        // always shows what the device holds before anything is edited.
+        showConnectBusy("Reading settings…");
+        await readAll();
+
+        setConnectionUI(true, device.name || device.id);
+        connectDialog.close();
+        log("Connected — current settings loaded into the form.");
+      } catch (err) {
+        log(`Connection failed: ${err.message}`);
+        device = null;
+        server = null;
+        service = null;
+        setConnectionUI(false);
+        showConnectPrompt(); // offer another attempt (or "Not now")
+      } finally {
+        connecting = false;
+      }
+    }
+
+    function onDisconnected() {
+      if (connected) log("Device disconnected.");
+      device = null;
+      server = null;
+      service = null;
+      setConnectionUI(false);
+    }
+
+    // ---------------------------------------------------------------------
+    // Read / write
+    // ---------------------------------------------------------------------
+    // Read every setting from the device into the form and record each value
+    // as that field's baseline for change tracking. Called during connect.
+    async function readAll() {
+      let failures = 0;
+      for (const s of SETTINGS) {
+        try {
+          const value = decoder.decode(await chars[s.key].readValue());
+          setFieldValue(s, value);
+          baseline[s.key] = value;
+          validateField(s); // clears stale errors, flags odd device values
+          refreshDirtyState(s);
+          log(`  read ${s.label}: ${value}`);
+        } catch (err) {
+          failures++;
+          // Keep the field usable: treat whatever it shows as the baseline,
+          // so a power user can still push a value to this characteristic.
+          baseline[s.key] = getFieldValue(s);
+          log(`  read ${s.label}: FAILED (${err.message})`);
+        }
+      }
+      if (failures > 0) log(`Read finished with ${failures} failure(s).`);
+    }
+
+    async function writeAll() {
+      const changed = dirtySettings();
+      if (changed.length === 0 || busy) return;
+
+      // 1. Validate everything that is about to be written — never write a
+      //    half-valid config.
+      let valid = true;
+      for (const s of changed) {
+        if (!validateField(s)) valid = false;
+      }
+      if (!valid) {
+        log("Write cancelled: fix the highlighted fields and try again.");
+        document.querySelector('[aria-invalid="true"]')?.focus();
+        return;
+      }
+
+      // 2. Write only the changed values, then read each one back so the log
+      //    shows what the device actually stored (it clamps some silently).
+      busy = true;
+      updateWriteButton();
+      let renamed = false;
+      for (const s of changed) {
+        const value = getFieldValue(s);
+        try {
+          const data = encoder.encode(value);
+          if (chars[s.key].writeValueWithResponse) {
+            await chars[s.key].writeValueWithResponse(data);
+          } else {
+            await chars[s.key].writeValue(data);
+          }
+          const stored = decoder.decode(await chars[s.key].readValue());
+          setFieldValue(s, stored);
+          baseline[s.key] = stored;
+          refreshDirtyState(s);
+          const note = stored === value ? "" : ` (device stored: ${stored})`;
+          log(`  wrote ${s.label}: ${value}${note}`);
+          if (s.key === "deviceName") renamed = true;
+        } catch (err) {
+          log(`  write ${s.label}: FAILED (${err.message})`);
+        }
+      }
+      busy = false;
+      updateWriteButton();
+      log(renamed
+        ? "Write complete. Reminder: a new device name applies after a restart."
+        : "Write complete.");
+    }
+
+    // ---------------------------------------------------------------------
+    // Wiring & init
+    // ---------------------------------------------------------------------
+    document.getElementById("connectButton").addEventListener("click", () => {
+      connect(); // still inside the user gesture Web Bluetooth requires;
+                 // the dialog switches to its "Connecting…" face
+    });
+    document.getElementById("cancelConnectButton").addEventListener("click", () => {
+      connectDialog.close();
+    });
+    // Esc must not tear the dialog down mid-connection.
+    connectDialog.addEventListener("cancel", (event) => {
+      if (connecting) event.preventDefault();
+    });
+    reconnectButton.addEventListener("click", () => {
+      showConnectPrompt();
+      connectDialog.showModal();
+    });
+    writeButton.addEventListener("click", writeAll);
+
+    renderForm();
+
+    if (!("bluetooth" in navigator)) {
+      log("Web Bluetooth is not available in this browser. Use Chrome or Edge.");
+      document.getElementById("connectButton").disabled = true;
+    } else if (!window.isSecureContext) {
+      log("This page must be served over https:// (or localhost) for Web Bluetooth.");
+      document.getElementById("connectButton").disabled = true;
+    } else {
+      // Prompt for a connection as soon as the page loads. The dialog's
+      // Connect button supplies the user gesture Web Bluetooth requires.
+      connectDialog.showModal();
+    }
+  </script>
+</body>
+
+</html>

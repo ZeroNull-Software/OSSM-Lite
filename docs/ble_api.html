@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSSM Lite — BLE API Reference</title>
+  <link rel="stylesheet" href="https://cdn.simplecss.org/simple.min.css" />
+  <style>
+    main { max-width: 60rem; }
+    table { font-size: 0.85rem; }
+    code { word-break: break-all; }
+    pre code { word-break: normal; }
+    td code, th code { font-size: 0.8rem; }
+    .props { white-space: nowrap; }
+    nav#toc ol { columns: 2; }
+    .note { border-left: 4px solid var(--accent); padding-left: 1rem; }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>OSSM Lite — BLE API Reference</h1>
+    <p>Everything a developer needs to talk to the device over Bluetooth Low Energy.</p>
+  </header>
+
+  <main>
+    <nav id="toc">
+      <strong>Contents</strong>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#transport">Transport &amp; connection</a></li>
+        <li><a href="#conventions">Value conventions</a></li>
+        <li><a href="#services">Service map</a></li>
+        <li><a href="#commands">The command mechanism</a></li>
+        <li><a href="#runtime">OSSM service — runtime characteristics</a></li>
+        <li><a href="#config">OSSM service — configuration characteristics</a></li>
+        <li><a href="#advanced">Advanced Penetration characteristics</a></li>
+        <li><a href="#legacy">Legacy service characteristics</a></li>
+        <li><a href="#fleshy">Fleshy service (binary streaming)</a></li>
+        <li><a href="#devinfo">Device Information service</a></li>
+        <li><a href="#state">State &amp; notifications</a></li>
+        <li><a href="#patterns">Stroke pattern reference</a></li>
+        <li><a href="#quirks">Quirks &amp; gotchas</a></li>
+        <li><a href="#flow">Minimal provisioning session</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="overview">Overview</h2>
+    <p>
+      The OSSM Lite firmware (ESP32, NimBLE stack) exposes a GATT server with four services. It is designed so that
+      a plain web page using the
+      <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API">Web Bluetooth API</a>
+      can do everything the official tooling does: control playback, stream positions, configure and provision a
+      device, and update its Wi-Fi credentials.
+    </p>
+    <ul>
+      <li>Almost every value on the bus is a <strong>plain UTF-8 string</strong> — numbers, booleans, even small JSON
+        documents. There is no binary framing to speak of, with one exception (the <a href="#fleshy">Fleshy
+          service</a>).</li>
+      <li>There are two generations of API on the device: the modern <strong>OSSM service</strong> (one
+        characteristic per setting) and a <strong>Legacy service</strong> that funnels text commands through a single
+        characteristic. Both are live and both are documented here.</li>
+      <li>This reference matches firmware <strong>v1.6.2</strong>.</li>
+    </ul>
+
+    <h2 id="transport">Transport &amp; connection</h2>
+    <table>
+      <thead>
+        <tr><th>Property</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Role</td><td>GATT peripheral (server)</td></tr>
+        <tr><td>Advertised name</td><td>The configured device name (default <code>CYBORGTOP</code>, see <a href="#config">Rename</a>)</td></tr>
+        <tr><td>Advertised services</td><td>OSSM, Legacy, Device Information, Fleshy (scan response enabled)</td></tr>
+        <tr><td>MTU</td><td>Server requests a 512-byte MTU exchange on connect, so full state JSON and preset payloads fit in one packet</td></tr>
+        <tr><td>Security</td><td>Secure Connections pairing flag set; no bonding, PIN or encryption is required for normal use</td></tr>
+      </tbody>
+    </table>
+
+    <h3>When is the device visible?</h3>
+    <p>
+      The firmware only advertises while it is at rest on an idle screen (<code>menu.idle</code>,
+      <code>wifi.idle</code> or <code>error.idle</code>) and no client is connected. During boot, homing or active
+      play the radio is invisible, and advertising resumes when the device returns to the menu. In practice: scan
+      while the device is sitting on its menu screen, or shortly after boot.
+    </p>
+
+    <h3>What happens on disconnect</h3>
+    <p>
+      Safety first: when the last client drops, the device returns to the menu and, if it was moving, waits one
+      second and then ramps speed to zero over two seconds with a sine ease. A reconnecting client always starts
+      from a stopped, menu-state device.
+    </p>
+
+    <h3>Connecting from a web page</h3>
+    <p>
+      Web Bluetooth needs Chrome or Edge, a secure context (<code>https://</code> or <code>localhost</code>) and a
+      user gesture. Filtering by the OSSM service UUID is the reliable way to find the device, since its name is
+      user-configurable:
+    </p>
+    <pre><code>const OSSM_SERVICE = "4f53534d-0000-0000-0000-000000000000";
+
+const device = await navigator.bluetooth.requestDevice({
+  filters: [{ services: [OSSM_SERVICE] }],
+});
+
+device.addEventListener("gattserverdisconnected", () =&gt; {
+  console.log("device went away");
+});
+
+const server = await device.gatt.connect();
+const ossm = await server.getPrimaryService(OSSM_SERVICE);</code></pre>
+
+    <h2 id="conventions">Value conventions</h2>
+    <ul>
+      <li><strong>Strings.</strong> Everything is UTF-8 text unless stated otherwise. Encode with
+        <code>new TextEncoder()</code>, decode with <code>new TextDecoder()</code>.</li>
+      <li><strong>Numbers.</strong> Written as decimal strings (<code>"42"</code>, <code>"3.5"</code>). Floats are
+        parsed with C <code>stof</code> semantics; the firmware clamps out-of-range values rather than rejecting
+        them (noted per characteristic).</li>
+      <li><strong>Booleans.</strong> Reads always return <code>"true"</code> or <code>"false"</code>. Writes accept
+        <code>true/false/1/0/t/f</code>, case-insensitive. Anything else sets the characteristic value to
+        <code>"error:invalid_value"</code>.</li>
+      <li><strong>Ack pattern.</strong> Many characteristics answer a write by storing an acknowledgement (or an
+        <code>error:</code>/<code>fail:</code> string) in their own value. After an important write, read the
+        characteristic back to see the result.</li>
+      <li><strong>Notifications.</strong> Notify-capable characteristics only fire when the firmware notices a
+        change (see <a href="#state">State &amp; notifications</a>); they do not echo every write.</li>
+    </ul>
+    <p class="note">
+      Fun fact that helps when reading UUID tables: the OSSM UUIDs are hex-encoded ASCII.
+      <code>4f53534d-436f-6e66-6967-486F6D696E67</code> decodes to <code>"OSSMConfigHoming"</code>:
+    </p>
+    <pre><code>function decodeUuid(uuid) {
+  const bytes = Uint8Array.fromHex(uuid.replaceAll("-", ""));
+  return new TextDecoder().decode(bytes);
+}
+decodeUuid("4f53534d-436f-6e66-6967-486F6D696E67"); // "OSSMConfigHoming"</code></pre>
+
+    <h2 id="services">Service map</h2>
+    <table>
+      <thead>
+        <tr><th>Service</th><th>UUID</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>OSSM</td>
+          <td><code>4f53534d-0000-0000-0000-000000000000</code></td>
+          <td>Modern API: one characteristic per setting, plus configuration/provisioning and Advanced Penetration</td>
+        </tr>
+        <tr>
+          <td>Legacy</td>
+          <td><code>522b443a-4f53-534d-0001-420badbabe69</code></td>
+          <td>Text command channel + state JSON broadcast, kept for older clients</td>
+        </tr>
+        <tr>
+          <td>Fleshy</td>
+          <td><code>0000ffe0-0000-1000-8000-00805f9b34fb</code></td>
+          <td>Binary "FTS" position streaming (servo-style payloads)</td>
+        </tr>
+        <tr>
+          <td>Device Information</td>
+          <td><code>0000180a-0000-1000-8000-00805f9b34fb</code></td>
+          <td>Manufacturer, model, firmware version (standard SIG service)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>
+      Property abbreviations used below: <span class="props"><strong>R</strong> read, <strong>W</strong> write
+      (with response), <strong>WNR</strong> write (no response), <strong>N</strong> notify,
+      <strong>I</strong> indicate</span>. Unless noted, every OSSM-service characteristic created by the firmware is
+      <span class="props">R + W + WNR + N</span>.
+    </p>
+
+    <h2 id="commands">The command mechanism</h2>
+    <p>
+      The Legacy service exposes a single <strong>command characteristic</strong> — a line-oriented text protocol.
+      This is the simplest integration path: one write fires one action, and the device tells you whether it
+      worked.
+    </p>
+    <table>
+      <tbody>
+        <tr><td>UUID</td><td><code>522b443a-4f53-534d-1000-420badbabe69</code></td></tr>
+        <tr><td>Properties</td><td class="props">R + W + WNR</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Flow</h3>
+    <ol>
+      <li>You write a command string (e.g. <code>set:speed:35</code>).</li>
+      <li>The firmware validates it against the grammar below. <strong>Invalid</strong> commands are rejected
+        immediately: the command characteristic's value becomes <code>fail:&lt;your command&gt;</code> — read it
+        back to see the rejection.</li>
+      <li><strong>Valid</strong> commands are queued and executed by the state machine within milliseconds. After
+        execution, the <a href="#legacy">Legacy state characteristic</a> value is set to
+        <code>ok:&lt;your command&gt;</code>. This ack is <em>not</em> notified — read the state characteristic to
+        collect it.</li>
+    </ol>
+    <p class="note">
+      The queue is only drained while a client is connected, so commands never execute "offline". Values in
+      <code>set:</code> commands must match <code>(\d|\.)+</code> — digits and decimal point only, no signs — and
+      must fall in 0–100.
+    </p>
+
+    <h3>Grammar</h3>
+    <pre><code>go:(strokeEngine|streaming|menu)
+set:(max|min|speed|stroke|depth|sensation|buffer|pattern):(\d|\.)+
+set:wifi:[^|]+\|.+
+stream:(\d|\.)+:\d+</code></pre>
+
+    <h3>Command reference</h3>
+    <table>
+      <thead>
+        <tr><th>Command</th><th>Effect</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>go:menu</code></td><td>Emergency-stops motion and returns to the main menu (any unknown <code>go:</code> target also lands here)</td></tr>
+        <tr><td><code>go:strokeEngine</code></td><td>Enters the Stroke Engine play mode (via the menu selection)</td></tr>
+        <tr><td><code>go:streaming</code></td><td>Enters Streaming play mode</td></tr>
+        <tr><td><code>set:speed:X</code></td><td>Sets BLE speed 0–100 (percent). This is the speed source used while playing; the physical knob can optionally act as a limit (see <a href="#legacy">Speed Knob</a>)</td></tr>
+        <tr><td><code>set:max:X</code></td><td>Sets max position (depth) 1–100</td></tr>
+        <tr><td><code>set:min:X</code></td><td>Sets min position 0–99; stroke is recomputed as <code>max − min</code></td></tr>
+        <tr><td><code>set:depth:X</code></td><td>Legacy alias: sets <code>max = X</code> (1–100) and shifts <code>min = X − stroke</code></td></tr>
+        <tr><td><code>set:stroke:X</code></td><td>Legacy: sets stroke length, <code>min = max − X</code></td></tr>
+        <tr><td><code>set:sensation:X</code></td><td>Sensation 0–100 — a pattern-specific parameter (see <a href="#patterns">pattern table</a>)</td></tr>
+        <tr><td><code>set:buffer:X</code></td><td>Latency-compensation buffer 0–100 (a number; distinct from the boolean <a href="#runtime">Buffer</a> toggle)</td></tr>
+        <tr><td><code>set:pattern:X</code></td><td>Selects stroke pattern by index (taken modulo the pattern count, 14)</td></tr>
+        <tr><td><code>set:wifi:SSID|PASSWORD</code></td><td>Accepted by the grammar but <em>ignored</em> on the command channel — Wi-Fi provisioning is done through the dedicated <a href="#config">WiFi characteristic</a></td></tr>
+        <tr><td><code>stream:POS:TIME</code></td><td>Queues a move to position POS (0–100) over TIME milliseconds; switches the device into Streaming mode. Send a sequence of these to puppet the rail</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Example</h3>
+    <pre><code>const LEGACY_SERVICE = "522b443a-4f53-534d-0001-420badbabe69";
+const COMMAND_UUID   = "522b443a-4f53-534d-1000-420badbabe69";
+const STATE_UUID     = "522b443a-4f53-534d-2000-420badbabe69";
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+const legacy  = await server.getPrimaryService(LEGACY_SERVICE);
+const command = await legacy.getCharacteristic(COMMAND_UUID);
+const state   = await legacy.getCharacteristic(STATE_UUID);
+
+// Fire a command, then read the ack.
+await command.writeValue(encoder.encode("set:speed:35"));
+console.log(decoder.decode(await state.readValue())); // "ok:set:speed:35"
+
+// A bad command is rejected into the command characteristic itself.
+await command.writeValue(encoder.encode("set:speed:banana"));
+console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banana"</code></pre>
+
+    <h2 id="runtime">OSSM service — runtime characteristics</h2>
+    <p>
+      These are the play-time controls on the OSSM service
+      (<code>4f53534d-0000-0000-0000-000000000000</code>). All values are strings; positions and speeds are
+      percentages of the measured rail (0–100). Unless a row says otherwise, properties are
+      <span class="props">R + W + WNR + N</span>, and a read returns the current live value.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Characteristic</th><th>UUID</th><th>Write</th><th>Read / notify</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Speed</strong></td>
+          <td><code>4f53534d-436f-6d6d-6f6e-005370656564</code></td>
+          <td>Float 0–100 → BLE speed setpoint</td>
+          <td>Current effective speed (may differ while ramping or knob-limited)</td>
+        </tr>
+        <tr>
+          <td><strong>Max Depth</strong></td>
+          <td><code>4f53534d-436f-6d6d-6f6e-4d6178446570</code></td>
+          <td>Float 0–100; forced to at least <code>min + 1</code></td>
+          <td>Current max position</td>
+        </tr>
+        <tr>
+          <td><strong>Min Depth</strong></td>
+          <td><code>4f53534d-436f-6d6d-6f6e-4d696e446570</code></td>
+          <td>Float 0–100; forced to at most <code>max − 1</code></td>
+          <td>Current min position</td>
+        </tr>
+        <tr>
+          <td><strong>Sensation</strong></td>
+          <td><code>4f53534d-456e-6769-6e65-536174696f6e</code></td>
+          <td>Float 0–100</td>
+          <td>Current sensation</td>
+        </tr>
+        <tr>
+          <td><strong>Pattern</strong></td>
+          <td><code>4f53534d-456e-6769-6e65-50617465726e</code></td>
+          <td>Integer pattern index (mod 14). <em>Side effect:</em> switches the device into Stroke Engine mode</td>
+          <td>Current pattern index. <em>Reading also starts Stroke Engine mode</em></td>
+        </tr>
+        <tr>
+          <td><strong>Pattern List</strong> <span class="props">(R + W only)</span></td>
+          <td><code>4f53534d-456e-6769-6e65-5061744c7374</code></td>
+          <td>Integer index → value becomes <code>"Name:Description"</code> (empty string if out of range)</td>
+          <td>Before any write: the pattern count (<code>"14"</code>). After: the last <code>Name:Description</code></td>
+        </tr>
+        <tr>
+          <td><strong>Stream</strong></td>
+          <td><code>4f53534d-436f-6d6d-6f6e-53747265616d</code></td>
+          <td><code>"POS:TIME"</code> (position 0–100, milliseconds). <em>Side effect:</em> switches into Streaming mode and queues the move</td>
+          <td><code>"Ready"</code> — and starting Streaming mode</td>
+        </tr>
+        <tr>
+          <td><strong>Buffer</strong> (latency compensation toggle)</td>
+          <td><code>522b443a-4f53-534d-1030-420badbabe69</code> ⚠ see <a href="#quirks">quirks</a></td>
+          <td>Boolean — enable/disable latency compensation for streamed positions (not persisted)</td>
+          <td>Boolean</td>
+        </tr>
+        <tr>
+          <td><strong>Offset</strong> <span class="props">(R + N only)</span></td>
+          <td><code>4f53534d-436f-6d6d-6f6e-4f6666736574</code></td>
+          <td>— (read-only)</td>
+          <td>The current latency buffer number (the value <code>set:buffer:X</code> writes)</td>
+        </tr>
+        <tr>
+          <td><strong>State</strong></td>
+          <td><code>4f53534d-5374-6174-654d-616368696e65</code></td>
+          <td>— (read-only, notify)</td>
+          <td>Current state-machine name, e.g. <code>"strokeEngine.idle"</code>. Initial value <code>"ok:boot"</code>. See <a href="#state">State &amp; notifications</a></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 id="config">OSSM service — configuration characteristics</h2>
+    <p>
+      These are the provisioning settings — everything a setup tool needs to commission a fresh device. Values are
+      persisted to flash (NVS) unless noted. All are <span class="props">R + W + WNR + N</span> except WiFi
+      (<span class="props">R + W</span>). A read always returns the currently stored value.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Setting</th><th>UUID</th><th>Value</th><th>Default</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Device name</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-52656e616D65</code></td>
+          <td>String, truncated to 8 chars</td>
+          <td><code>CYBORGTOP</code></td>
+          <td>Also the BLE advertised name (applies after restart). Rate-limited: writes within 1 s of the last are dropped</td>
+        </tr>
+        <tr>
+          <td><strong>Homing type</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-486F6D696E67</code></td>
+          <td>Integer enum: <code>0</code> None, <code>1</code> Default, <code>2</code> SingleSided, <code>3</code> DoubleTap</td>
+          <td><code>2</code></td>
+          <td>How the rail finds its zero position</td>
+        </tr>
+        <tr>
+          <td><strong>Rail length</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-4c656e677468</code></td>
+          <td>Float, mm; clamped to 50–500 (or the current value if already longer)</td>
+          <td><code>400</code></td>
+          <td>Physical travel of the rail</td>
+        </tr>
+        <tr>
+          <td><strong>Re-home between modes</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-5265486F6D65</code></td>
+          <td>Boolean</td>
+          <td><code>false</code></td>
+          <td>Force a homing run when switching play modes</td>
+        </tr>
+        <tr>
+          <td><strong>Invert direction</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-496e76657274</code></td>
+          <td>Boolean</td>
+          <td><code>false</code></td>
+          <td>Flips rail orientation (motor mounting)</td>
+        </tr>
+        <tr>
+          <td><strong>Max acceleration</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-4d414343454c</code></td>
+          <td>Float, mm/s²</td>
+          <td><code>10000</code></td>
+          <td>Not clamped — write sane values</td>
+        </tr>
+        <tr>
+          <td><strong>Motor max RPM</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-4d415852504d</code></td>
+          <td>Float</td>
+          <td><code>300</code></td>
+          <td rowspan="4">Motor/belt geometry. Steps-per-mm is derived as <code>stepsPerRev / (pulleyTeeth × beltPitch)</code>; max belt speed as <code>rpm / 60 × pulleyTeeth × beltPitch</code></td>
+        </tr>
+        <tr>
+          <td><strong>Steps per revolution</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-535445505052</code></td>
+          <td>Float</td>
+          <td><code>800</code></td>
+        </tr>
+        <tr>
+          <td><strong>Pulley teeth</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-50554c4c4559</code></td>
+          <td>Float</td>
+          <td><code>30</code></td>
+        </tr>
+        <tr>
+          <td><strong>Belt pitch</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-425049544348</code></td>
+          <td>Float, mm</td>
+          <td><code>5</code></td>
+        </tr>
+        <tr>
+          <td><strong>Sensor limit</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-53656e736f72</code></td>
+          <td>Float</td>
+          <td><code>2.5</code></td>
+          <td>Homing sensor trigger distance</td>
+        </tr>
+        <tr>
+          <td><strong>Speed curve</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-537064437276</code></td>
+          <td>Float exponent</td>
+          <td><code>0.8</code></td>
+          <td>Maps the 0–100 speed percentage onto actual motor speed: <code>(1 − (1 − x)^e)^(1/e)</code></td>
+        </tr>
+        <tr>
+          <td><strong>Homing speed</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-537064486f6d</code></td>
+          <td>Float, clamped 10–40</td>
+          <td><code>25</code></td>
+          <td>Speed used while searching for the home sensor</td>
+        </tr>
+        <tr>
+          <td><strong>GPIO</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-20204750494f</code></td>
+          <td><code>"N:high"</code> / <code>"N:low"</code> (also <code>1</code>/<code>0</code>), N ∈ 1–3</td>
+          <td>—</td>
+          <td>Auxiliary output pins; see below</td>
+        </tr>
+        <tr>
+          <td><strong>WiFi</strong></td>
+          <td><code>4f53534d-436f-6e66-6967-202057694669</code></td>
+          <td><code>"set:wifi:SSID|PASSWORD"</code></td>
+          <td>—</td>
+          <td>Credentials + status; see below</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>GPIO details</h3>
+    <ul>
+      <li>Write <code>"1:high"</code>, <code>"2:low"</code>, <code>"3:1"</code> … — the index is 1-based (the
+        firmware maps it to a board pin), level is <code>high/low/1/0</code>, case-insensitive.</li>
+      <li>On success the characteristic value becomes <code>"ok:&lt;index&gt;:&lt;level&gt;"</code>; on bad input
+        <code>"error:invalid_format"</code> or <code>"error:pin_out_of_range"</code>. Read it back for the result.</li>
+      <li>A read returns the fixed capabilities hint <code>"pins:[1,2,3,4]"</code> — but only indices 1–3 are
+        actually writable.</li>
+    </ul>
+
+    <h3>WiFi details</h3>
+    <ul>
+      <li>Properties are <span class="props">R + W</span> only (no notify).</li>
+      <li>Write format: <code>set:wifi:&lt;ssid&gt;|&lt;password&gt;</code>. SSID must be 1–32 chars, password
+        8–63 chars. The device saves the credentials and tries to connect for up to ~10 s — the write callback
+        blocks during this, so expect a slow response.</li>
+      <li>The characteristic value then holds the outcome: <code>"ok:wifi:connected"</code>,
+        <code>"fail:wifi:invalid_format"</code>, <code>"fail:wifi:invalid_ssid"</code>,
+        <code>"fail:wifi:invalid_password"</code> or <code>"fail:wifi:connection_failed"</code>.</li>
+      <li>A read returns live status as JSON: <code>{"connected":true,"ssid":"…","ip":"…","rssi":-52}</code>
+        (only <code>connected</code> is present when offline).</li>
+      <li>Wi-Fi exists mainly for over-the-air firmware updates; BLE keeps working regardless.</li>
+    </ul>
+
+    <h2 id="advanced">Advanced Penetration characteristics</h2>
+    <p>
+      "Advanced Penetration" (AP) is the layered motion mode: per-direction depth/speed/acceleration controls plus
+      a step-based modifier, with named presets stored in flash. It lives on the OSSM service as four
+      characteristics. Writing to <strong>Control</strong> automatically switches the device into AP mode.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Characteristic</th><th>UUID</th><th>Properties</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Control</strong></td>
+          <td><code>4f53534d-6164-7661-6e63-6564636f6e74</code></td>
+          <td class="props">R + W + WNR</td>
+          <td>Send value changes</td>
+        </tr>
+        <tr>
+          <td><strong>Status</strong></td>
+          <td><code>4f53534d-6164-7661-6e63-656473746174</code></td>
+          <td class="props">R + N</td>
+          <td>Current values, notified on change while in AP mode</td>
+        </tr>
+        <tr>
+          <td><strong>Config</strong></td>
+          <td><code>4f53534d-6164-7661-6e63-6564636f6e66</code></td>
+          <td class="props">R</td>
+          <td>Self-describing list of control names and min/max ranges</td>
+        </tr>
+        <tr>
+          <td><strong>Presets</strong></td>
+          <td><code>4f53534d-6164-7661-6e63-656470727374</code></td>
+          <td class="props">R + W</td>
+          <td>Save / load / delete named presets</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Control grammar</h3>
+    <p>
+      A write is a list of comma-terminated segments. Each segment is either
+      <code>&lt;id&gt;:&lt;value&gt;,</code> or <code>&lt;id&gt;:&lt;modifierId&gt;:&lt;value&gt;,</code>.
+      The trailing comma is what tells the firmware the segment is complete — text after the last comma is kept in
+      a buffer and prepended to your next write, so you can even split segments across packets. Values are clamped
+      to the control's range. If a write contains no comma at all, it fails and the characteristic value becomes
+      <code>"fail:&lt;cmd&gt;"</code>.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Base id</th><th>Control</th><th>Range</th><th>Default</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>0</code></td><td>Max Depth</td><td>0–100</td><td>10</td></tr>
+        <tr><td><code>1</code></td><td>Min Depth</td><td>0–100</td><td>0</td></tr>
+        <tr><td><code>2</code></td><td>In Speed</td><td>1–100</td><td>100</td></tr>
+        <tr><td><code>3</code></td><td>Out Speed</td><td>1–100</td><td>100</td></tr>
+        <tr><td><code>4</code></td><td>In Accel</td><td>0–100</td><td>40</td></tr>
+        <tr><td><code>5</code></td><td>Out Accel</td><td>0–100</td><td>40</td></tr>
+        <tr><td><code>6</code></td><td>Speed (master)</td><td>0–100</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead>
+        <tr><th>Modifier id</th><th>Modifier</th><th>Range</th><th>Default</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>0</code></td><td>Amplitude</td><td>0–100</td><td>100 (off)</td></tr>
+        <tr><td><code>1</code></td><td>Steps to Min</td><td>1–25</td><td>1</td></tr>
+        <tr><td><code>2</code></td><td>Steps at Min</td><td>0–25</td><td>0</td></tr>
+        <tr><td><code>3</code></td><td>Steps to Max</td><td>1–25</td><td>1</td></tr>
+        <tr><td><code>4</code></td><td>Steps at Max</td><td>0–25</td><td>0</td></tr>
+        <tr><td><code>5</code></td><td>Offset</td><td>0–100</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Modifiers attach to a base control and vary it over a cycle of strokes (amplitude &lt; 100 with a nonzero
+      step count means "active"). Examples:
+    </p>
+    <pre><code>"6:35,"          // master speed 35%
+"0:80,1:10,"     // max depth 80, min depth 10
+"0:0:50,"        // Max Depth modifier: amplitude 50
+"0:1:4,0:2:2,"   // Max Depth modifier: 4 steps down to min, pause 2 strokes</code></pre>
+
+    <h3>Status format (read / notify)</h3>
+    <p>
+      Seven comma-separated values, always in this order:
+      <code>maxDepth,minDepth,inSpeed,outSpeed,inAccel,outAccel,speed</code>. If a control has an active modifier,
+      its value is followed by six more colon-separated numbers:
+      <code>amplitude:stepsToMin:stepsAtMin:stepsToMax:stepsAtMax:offset</code>.
+    </p>
+    <pre><code>"10,0,100,100,40,40,0"                  // plain
+"15:50:2:1:2:1:0,0,100,100,40,40,35"    // max depth 15 with active modifier, speed 35</code></pre>
+
+    <h3>Config format (read-only)</h3>
+    <p>
+      The same seven controls, but self-describing: <code>Name(min/max)</code> per control, with modifier ranges
+      appended to Max Depth. Handy for building UIs without hard-coding ranges:
+    </p>
+    <pre><code>"Max Depth(0/100):Amplitude(0/100):Steps to Min(1/25):Steps at Min(0/25):Steps to Max(1/25):Steps at Max(0/25):Offset(0/100),Min Depth(0/100),In Speed(1/100),Out Speed(1/100),In Accel(0/100),Out Accel(0/100),Speed(0/100)"</code></pre>
+
+    <h3>Presets</h3>
+    <p>
+      A read returns the comma-separated preset name list, e.g.
+      <code>"Simple,Teasing,Pounding,Robo,…,Knot (50%),"</code>. A write is a one-character opcode plus a name:
+    </p>
+    <table>
+      <thead>
+        <tr><th>Write</th><th>Effect</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>&gt;MyName</code></td><td>Save the current settings as preset <em>MyName</em>. Empty name (<code>&gt;</code>) auto-names it "User Pattern N"</td></tr>
+        <tr><td><code>&lt;MyName</code></td><td>Delete the preset</td></tr>
+        <tr><td><code>:MyName</code></td><td>Load the preset (its payload is fed through the Control grammar)</td></tr>
+        <tr><td><code>^</code></td><td>Factory-reset all presets back to the built-in set</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>After any write, the characteristic value is refreshed to the current name list — read it back to
+        confirm.</li>
+      <li>Rate-limited to one command per second; faster writes are silently skipped.</li>
+      <li>Preset payloads use the Control grammar, with defaults omitted: <code>"id:value,"</code> for base values
+        and <code>"id:modId:value,"</code> for modifiers. Example: the built-in "Teasing" preset is
+        <code>"2:50,"</code> (In Speed 50), "Deeper" is <code>"0:0:15,0:3:10,"</code> (Max Depth modifier:
+        amplitude 15, 10 steps to max).</li>
+      <li>Built-in preset names: Simple, Teasing, Pounding, Robo, Half'n'half, Deeper, Insist, Jackhammer,
+        Progressive, Mid, Knot (75%), Knot (50%).</li>
+    </ul>
+
+    <h2 id="legacy">Legacy service characteristics</h2>
+    <p>
+      Service UUID <code>522b443a-4f53-534d-0001-420badbabe69</code>. Kept for backwards compatibility with older
+      clients — new integrations should prefer the OSSM service, but the command/state pair is still the nicest way
+      to drive the device with one characteristic.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Characteristic</th><th>UUID</th><th>Properties</th><th>Behaviour</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Command</strong></td>
+          <td><code>522b443a-4f53-534d-1000-420badbabe69</code></td>
+          <td class="props">R + W + WNR</td>
+          <td>Text command channel — see <a href="#commands">The command mechanism</a></td>
+        </tr>
+        <tr>
+          <td><strong>State</strong></td>
+          <td><code>522b443a-4f53-534d-2000-420badbabe69</code></td>
+          <td class="props">R + N</td>
+          <td>Initial value <code>"ok:boot"</code>. Notified with the full state JSON whenever the device state changes; set to <code>"ok:&lt;cmd&gt;"</code> after each queued command (not notified — read it)</td>
+        </tr>
+        <tr>
+          <td><strong>Speed Knob</strong></td>
+          <td><code>522b443a-4f53-534d-1010-420badbabe69</code></td>
+          <td class="props">R + W + WNR + N</td>
+          <td>Boolean, not persisted (resets to <code>false</code> on boot). When true, the physical speed knob acts as a limit on BLE speed. Invalid writes → <code>"error:invalid_value"</code></td>
+        </tr>
+        <tr>
+          <td><strong>Buffer</strong></td>
+          <td><code>522b443a-4f53-534d-1030-420badbabe69</code></td>
+          <td class="props">R + W + WNR + N</td>
+          <td>Boolean latency-compensation toggle — same handler and same UUID as the OSSM-service Buffer characteristic (see <a href="#quirks">quirks</a>)</td>
+        </tr>
+        <tr>
+          <td><strong>Patterns</strong></td>
+          <td><code>522b443a-4f53-534d-3000-420badbabe69</code></td>
+          <td class="props">R</td>
+          <td>Static JSON array of all stroke patterns: <code>[{"name":"Simple Stroke","idx":0},…]</code></td>
+        </tr>
+        <tr>
+          <td><strong>Pattern Data</strong></td>
+          <td><code>522b443a-4f53-534d-3010-420badbabe69</code></td>
+          <td class="props">R + W</td>
+          <td>Write a pattern index (wraps with modulo) → the value becomes that pattern's description; read returns the last description. Does <em>not</em> change the active pattern</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 id="fleshy">Fleshy service (binary streaming)</h2>
+    <p>
+      A compatibility path for clients that speak the old servo-style "FTS" binary protocol (e.g. Funscript-style
+      senders). Service <code>0000ffe0-0000-1000-8000-00805f9b34fb</code>, characteristic
+      <code>0000ffe1-0000-1000-8000-00805f9b34fb</code>, properties <span class="props">R + W + WNR + N + I</span>.
+      This is the only binary characteristic in the API.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Byte</th><th>Meaning</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>0</td><td>Position, 0–180 "servo degrees". Converted internally to a percentage: <code>byte / 1.8</code></td></tr>
+        <tr><td>1–2</td><td>Duration in milliseconds, uint16 <strong>big-endian</strong></td></tr>
+      </tbody>
+    </table>
+    <p>
+      Writes shorter than 3 bytes are ignored. Each write enqueues a timed move on the same queue the
+      <code>stream:</code> command uses, so the device behaves like Streaming mode.
+    </p>
+    <pre><code>// Move to 50% (90 "degrees") over 500 ms:
+const fleshy = await server.getPrimaryService("0000ffe0-0000-1000-8000-00805f9b34fb");
+const fts = await fleshy.getCharacteristic("0000ffe1-0000-1000-8000-00805f9b34fb");
+await fts.writeValue(new Uint8Array([90, 500 &gt;&gt; 8, 500 &amp; 0xff]));</code></pre>
+
+    <h2 id="devinfo">Device Information service</h2>
+    <p>Standard SIG service <code>0x180A</code>, all characteristics read-only:</p>
+    <table>
+      <thead>
+        <tr><th>Characteristic</th><th>UUID</th><th>Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Manufacturer Name</td><td><code>0x2A29</code></td><td><code>"Kinky Makers"</code></td></tr>
+        <tr><td>Model Number</td><td><code>0x2A24</code></td><td><code>"OSSM Lite"</code></td></tr>
+        <tr><td>Firmware Version</td><td><code>0x2A26</code></td><td>Semver string, e.g. <code>"1.6.2"</code> — check this before relying on any behaviour documented here</td></tr>
+      </tbody>
+    </table>
+    <pre><code>const info = await server.getPrimaryService("0000180a-0000-1000-8000-00805f9b34fb");
+const fw = await info.getCharacteristic("00002a26-0000-1000-8000-00805f9b34fb").readValue();
+console.log(decoder.decode(fw)); // "1.6.2"</code></pre>
+
+    <h2 id="state">State &amp; notifications</h2>
+    <p>
+      While a client is connected, the firmware polls its own state roughly every 100 ms and builds a fingerprint
+      from: state-machine name, speed, min position, max position, sensation and pattern (numbers truncated to
+      integers). When the fingerprint changes, it notifies:
+    </p>
+    <ul>
+      <li>the <strong>Legacy State</strong> characteristic with the full JSON payload below,</li>
+      <li>the <strong>OSSM State</strong> characteristic with just the state name,</li>
+      <li>and the <strong>Speed</strong>, <strong>Max Depth</strong>, <strong>Min Depth</strong>,
+        <strong>Sensation</strong> and <strong>Pattern</strong> characteristics with their current values.</li>
+    </ul>
+    <p>State JSON payload (single packet thanks to the 512-byte MTU):</p>
+    <pre><code>{
+  "timestamp": 123456,        // ms since boot
+  "state": "strokeEngine.idle",
+  "speed": 35.0,              // effective speed, %
+  "minPosition": 10.0,        // %
+  "maxPosition": 80.0,        // %
+  "depth": 80.0,              // alias of maxPosition
+  "stroke": 70.0,             // maxPosition - minPosition
+  "sensation": 50.0,          // %
+  "buffer": 0.0,              // latency buffer number
+  "pattern": 3                // pattern index
+}</code></pre>
+
+    <h3>State machine names</h3>
+    <p>
+      Useful for gating UI (e.g. only show play controls when homed). Dotted names are sub-states:
+    </p>
+    <table>
+      <tbody>
+        <tr><td>Boot</td><td><code>idle</code>, <code>hello</code>, <code>homing</code>, <code>homing.run</code>, <code>measure.run</code></td></tr>
+        <tr><td>Menu</td><td><code>menu</code>, <code>menu.idle</code></td></tr>
+        <tr><td>Stroke Engine</td><td><code>strokeEngine</code>, <code>strokeEngine.preflight</code>, <code>strokeEngine.idle</code>, <code>strokeEngine.stopping</code>, <code>strokeEngine.pattern</code>, <code>strokeEngine.speedCheck</code>, <code>usercalibration</code></td></tr>
+        <tr><td>Streaming</td><td><code>streaming</code>, <code>streaming.preflight</code>, <code>streaming.idle</code></td></tr>
+        <tr><td>Advanced Penetration</td><td><code>advancedPenetration</code>, <code>advancedPenetration.preflight</code>, <code>advancedPenetration.idle</code>, <code>advancedPenetration.presets</code></td></tr>
+        <tr><td>Wi-Fi / error</td><td><code>wifi</code>, <code>wifi.idle</code>, <code>error</code>, <code>error.idle</code>, <code>restart</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Subscribing</h3>
+    <pre><code>const legacy = await server.getPrimaryService("522b443a-4f53-534d-0001-420badbabe69");
+const state = await legacy.getCharacteristic("522b443a-4f53-534d-2000-420badbabe69");
+
+state.addEventListener("characteristicvaluechanged", (event) =&gt; {
+  const text = decoder.decode(event.target.value);
+  if (text.startsWith("{")) {
+    console.log("state:", JSON.parse(text));
+  } else {
+    console.log("command ack:", text); // "ok:…" after a queued command
+  }
+});
+await state.startNotifications();</code></pre>
+
+    <h2 id="patterns">Stroke pattern reference</h2>
+    <p>
+      The 14 built-in StrokeEngine patterns. Use the index with <code>set:pattern:X</code>, the Pattern
+      characteristic, or Pattern Data. The meaning of <em>sensation</em> (0–100) is per pattern:
+    </p>
+    <table>
+      <thead>
+        <tr><th>Idx</th><th>Name</th><th>Description (sensation effect)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>0</td><td>Simple Stroke</td><td>Acceleration, coasting, deceleration equally split; sensation adds randomness in stroke</td></tr>
+        <tr><td>1</td><td>Teasing Pounding</td><td>Speed shifts with sensation; balances faster strokes</td></tr>
+        <tr><td>2</td><td>Robo Stroke</td><td>Sensation varies acceleration; from robotic to gradual</td></tr>
+        <tr><td>3</td><td>Half'n'Half</td><td>Full and half depth strokes alternate; sensation affects speed</td></tr>
+        <tr><td>4</td><td>Half'n'Out</td><td>Full and half depth strokes alternate on pull out; sensation affects speed</td></tr>
+        <tr><td>5</td><td>Deeper</td><td>Stroke depth increases per cycle; sensation sets count</td></tr>
+        <tr><td>6</td><td>Stop'n'Go</td><td>Pauses between strokes; sensation adjusts length</td></tr>
+        <tr><td>7</td><td>Insist</td><td>Stroke length decreases per cycle to set depth; sensation sets count</td></tr>
+        <tr><td>8</td><td>Progressive Stroke</td><td>Strokes are made of substrokes controlled by sensation</td></tr>
+        <tr><td>9</td><td>Knot Stroke</td><td>Splits stroke into three parts by sensation</td></tr>
+        <tr><td>10</td><td>Slap Stroke</td><td>Slapping style stroke with a delay determined by sensation</td></tr>
+        <tr><td>11</td><td>Random Stroke</td><td>Random stroke; sensation controls maximum randomness from current location</td></tr>
+        <tr><td>12</td><td>Go to Point</td><td>Moves to a point between depth and stroke based on sensation</td></tr>
+        <tr><td>13</td><td>Stroke Calibration</td><td>Calibration entry point — never drives the rail; used by the on-device min/max calibration flow</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Prefer fetching this at runtime over hard-coding: the Legacy <strong>Patterns</strong> characteristic returns
+      the names as JSON, and the OSSM <strong>Pattern List</strong> characteristic returns
+      <code>"Name:Description"</code> per index.
+    </p>
+
+    <h2 id="quirks">Quirks &amp; gotchas</h2>
+    <p>Things that will bite you if you don't know them:</p>
+    <ol>
+      <li><strong>The OSSM-service Buffer characteristic has a Legacy UUID.</strong> A duplicated
+        <code>#define BUFFER_UUID</code> in the firmware headers means the OSSM service's buffer toggle is created
+        with <code>522b443a-4f53-534d-1030-420badbabe69</code> — the intended
+        <code>4f53534d-436f-6d6d-6f6e-427566666572</code> is never registered. Both services expose a
+        characteristic with that UUID, backed by the same setting. (Older docs referencing the
+        <code>…427566666572</code> UUID are stale.)</li>
+      <li><strong>Two different "buffers".</strong> The Buffer characteristic is a <em>boolean</em>
+        (latency compensation on/off); <code>set:buffer:X</code> and the Offset characteristic deal with the
+        <em>number</em> used for that compensation.</li>
+      <li><strong>Offset returns the buffer number.</strong> Reading Offset gives the latency-buffer value set by
+        <code>set:buffer:X</code>, not a positional offset.</li>
+      <li><strong>Reads can have side effects.</strong> Reading Pattern or Stream switches the device into Stroke
+        Engine / Streaming mode respectively. Writing AP Control switches into Advanced Penetration mode.</li>
+      <li><strong>Acks are not notified.</strong> <code>ok:…</code>/<code>fail:…</code>/<code>error:…</code>
+        responses are written into characteristic values silently — you must read the characteristic back.</li>
+      <li><strong>Rate limits.</strong> Device-name writes and AP preset writes are ignored if they arrive less
+        than a second after the previous one.</li>
+      <li><strong>Command numbers are unsigned.</strong> The command grammar accepts digits and dots only — no
+        negative numbers, no exponents. Values are expected in 0–100.</li>
+      <li><strong>Advertising pauses while busy.</strong> You can't connect (or reconnect) while the device is
+        homing or playing — it must be on an idle screen. Plan provisioning flows accordingly.</li>
+      <li><strong>Notifications are change-driven.</strong> There's no periodic telemetry other than on state
+        change; poll with reads if you need continuous values (e.g. speed while ramping).</li>
+      <li><strong>Config writes persist immediately.</strong> Every configuration characteristic write goes
+        straight to flash — avoid hammering them from sliders; write on release.</li>
+    </ol>
+
+    <h2 id="flow">Putting it together: a minimal provisioning session</h2>
+    <pre><code>// 1. Connect (must be inside a user gesture, e.g. a button click)
+const device = await navigator.bluetooth.requestDevice({
+  filters: [{ services: ["4f53534d-0000-0000-0000-000000000000"] }],
+});
+const server = await device.gatt.connect();
+const ossm = await server.getPrimaryService("4f53534d-0000-0000-0000-000000000000");
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+// Small helper: write a string, read back whatever the device stored
+async function writeAndCheck(uuid, text) {
+  const c = await ossm.getCharacteristic(uuid);
+  await c.writeValue(encoder.encode(text));
+  return decoder.decode(await c.readValue());
+}
+
+// 2. Name the device (8 chars max, 1 write/second)
+await writeAndCheck("4f53534d-436f-6e66-6967-52656e616d65", "MYOSSM");
+
+// 3. Motor geometry for this build
+await writeAndCheck("4f53534d-436f-6e66-6967-4d415852504d", "300");
+await writeAndCheck("4f53534d-436f-6e66-6967-535445505052", "800");
+
+// 4. Rail + homing
+await writeAndCheck("4f53534d-436f-6e66-6967-4c656e677468", "400");
+await writeAndCheck("4f53534d-436f-6e66-6967-486f6d696e67", "2"); // SingleSided
+
+// 5. Wi-Fi for OTA updates (slow — blocks up to ~10 s while it connects)
+console.log(await writeAndCheck(
+  "4f53534d-436f-6e66-6967-202057694669",
+  "set:wifi:MyNetwork|supersecret",
+)); // "ok:wifi:connected"</code></pre>
+  </main>
+
+  <footer>
+    <p>
+      OSSM Lite BLE API reference — written against firmware v1.6.2
+      (<code>Software/src/services/communication/</code>). No trackers, no build step, just HTML.
+    </p>
+  </footer>
+</body>
+
+</html>
