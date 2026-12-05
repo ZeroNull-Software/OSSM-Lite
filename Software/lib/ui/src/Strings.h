@@ -13,14 +13,29 @@ namespace ui {
         static const char kinkyMakers[] PROGMEM = "Kinky Makers";
 
         // ============================================================
+        // Branding banner (see ui::drawSplashBanner)
+        // ============================================================
+        // Drawn as two words with the stylized collab mark between them,
+        // not as one string.
+        static const char splashTitleLeft[] PROGMEM = "CYBORGTOP";
+        static const char splashTitleRight[] PROGMEM = "OSSM";
+        static const char splashUrl[] PROGMEM = "zeronull.io";
+
+        // ============================================================
         // General UI labels
         // ============================================================
         static const char error[] PROGMEM = "Error";
-        static const char homing[] PROGMEM = "Homing";
+        static const char homing[] PROGMEM = "Homing...";
+        static const char startingUp[] PROGMEM = "Starting Up...";
+        static const char connectingToWiFi[] PROGMEM = "Connecting WiFi...";
         static const char idle[] PROGMEM = "Initializing";
         static const char restart[] PROGMEM = "Restart";
+        static const char reboot[] PROGMEM = "Reboot";
         static const char settings[] PROGMEM = "Settings";
+        static const char mode[] PROGMEM = "Mode";
         static const char skip[] PROGMEM = "Click to exit";
+        static const char resetOkReleaseToReboot[] PROGMEM =
+            "Reset ok. Release button to reboot.";
 
         // ============================================================
         // Menu items / operation modes
@@ -31,7 +46,6 @@ namespace ui {
         static const char streaming[] PROGMEM = "Streaming";
         static const char deepThroatTrainerSync[] PROGMEM =
             "DeepThroat Sync";
-        static const char update[] PROGMEM = "Update";
         static const char wifi[] PROGMEM = "Wi-Fi";
 
         // ============================================================
@@ -51,6 +65,9 @@ namespace ui {
         // ============================================================
         static const char speedWarning[] PROGMEM =
             "Decrease the speed to begin playing.";
+        static const char stopping[] PROGMEM = "Stopping";
+        static const char stoppingAtMinDepth[] PROGMEM =
+            "Returning to min depth";
         static const char homingTookTooLong[] PROGMEM =
             "Homing took too long. Please check your wiring and try again.";
         static const char strokeTooShort[] PROGMEM =
@@ -63,36 +80,16 @@ namespace ui {
             "State: %u not implemented.";
         static const char youShouldNotBeHere[] PROGMEM =
             "You should not be here.";
-        static const char measuringRail[] PROGMEM = "Measuring Rail";
+        static const char measuringRail[] PROGMEM = "Measuring Rail...";
         static const char noDescription[] PROGMEM =
             "No description available";
-
-        // ============================================================
-        // Help page
-        // ============================================================
-        static const char helpTitle[] PROGMEM = "Get Help";
-        static const char helpBody[] PROGMEM = "On Discord,\nor GitHub";
-        static const char helpBottom[] PROGMEM = "Click to exit";
-        static const char helpQr[] PROGMEM =
-            "https://github.com/fray-d/OSSM-Lite";
-        static const char updateURL[] PROGMEM =
-            "https://fray-d.github.io/OSSM-Lite/";
-
-        // ============================================================
-        // Update pages
-        // ============================================================
-        static const char updateChecking[] PROGMEM =
-            "Checking for update...";
-        static const char noUpdateBody[] PROGMEM = "No Update Available";
-        static const char noUpdateBottom[] PROGMEM = "Click to exit";
-        static const char updatingTitle[] PROGMEM = "Updating OSSM...";
-        static const char updatingBody[] PROGMEM =
-            "Update is in progress. This may take up to 60s.";
 
         // ============================================================
         // WiFi pages
         // ============================================================
         static const char wifiSetup[] PROGMEM = "Wi-Fi Setup";
+        static const char wifiInfo[] PROGMEM = "Wi-Fi Info";
+        static const char disconnectWiFi[] PROGMEM = "Disconnect Wi-Fi";
         static const char wifiBody[] PROGMEM =
             "Connect to\n setup network";
         static const char wifiBottom[] PROGMEM = "Restart";
@@ -119,13 +116,15 @@ namespace ui {
         static const char patternName10[] PROGMEM = "Slap Stroke";
         static const char patternName11[] PROGMEM = "Random Stroke";
         static const char patternName12[] PROGMEM = "Go to Point";
+        static const char patternName13[] PROGMEM = "Stroke Calibration";
 
-        static const char* const strokeEngineNames[13] = {
+        static const char* const strokeEngineNames[14] = {
                 patternName0, patternName1, patternName2,
                 patternName3, patternName4, patternName5,
                 patternName6, patternName7, patternName8,
                 patternName9, patternName10,patternName11,
                 patternName12,
+                patternName13,
         };
 
         // ============================================================
@@ -158,13 +157,16 @@ namespace ui {
             "Random Stroke. Sensation controls maximum randomness from current location.";
         static const char patternDesc12[] PROGMEM =
             "Moves to a point between depth and stroke based on sensation.";
+        static const char patternDesc13[] PROGMEM =
+            "Calibrate your min and max stroke positions.";
 
-        static const char* const strokeEngineDescriptions[13] = {
+        static const char* const strokeEngineDescriptions[14] = {
                 patternDesc0, patternDesc1, patternDesc2,
                 patternDesc3, patternDesc4, patternDesc5,
                 patternDesc6, patternDesc7, patternDesc8,
                 patternDesc9, patternDesc10,patternDesc11,
                 patternDesc12,
+                patternDesc13,
         };
 
     }  // namespace strings

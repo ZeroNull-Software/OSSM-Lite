@@ -1,16 +1,17 @@
 #include "actions.h"
 
 #include "ossm/advanced_penetration/advanced_penetration.h"
+#include "ossm/calibration/calibration.h"
 #include "ossm/homing/homing.h"
 #include "ossm/menu/menu.h"
 #include "ossm/pages/error.h"
 #include "ossm/pages/hello.h"
-#include "ossm/pages/help.h"
 #include "ossm/pages/preflight.h"
-#include "ossm/pages/update.h"
 #include "ossm/pages/wifi.h"
+#include "ossm/pages/wifi_info.h"
 #include "ossm/pattern_controls/pattern_controls.h"
 #include "ossm/play_controls/play_controls.h"
+#include "ossm/state/menu.h"
 #include "ossm/state/settings.h"
 #include "ossm/streaming/streaming.h"
 #include "ossm/stroke_engine/stroke_engine.h"
@@ -45,7 +46,27 @@ void ossmDrawPatternControls() {
     pattern_controls::drawPatternControls();
 }
 
+void ossmDrawStopping() {
+    stroke_engine::drawStopping();
+}
+
+void ossmStartHaltAtMin() {
+    stroke_engine::startHaltAtMin();
+}
+
 void ossmDrawPreflight() { pages::drawPreflight(); }
+
+void ossmDrawUserCalibration() {
+    user_calibration::drawUserCalibration();
+}
+
+void ossmConfirmUserCalibration() {
+    user_calibration::onConfirm();
+}
+
+void ossmCancelUserCalibration() {
+    user_calibration::onCancel();
+}
 
 void ossmResetSettingsStrokeEngine() {
     settings.speed = 0;
@@ -127,15 +148,9 @@ void ossmEmergencyStop() {
     ossmSetNotHomed();
 }
 
-void ossmDrawHelp() { pages::drawHelp(); }
-
 void ossmDrawWiFi() { pages::drawWiFi(); }
 
-void ossmDrawUpdate() { pages::drawUpdate(); }
-
-void ossmDrawNoUpdate() { pages::drawNoUpdate(); }
-
-void ossmDrawUpdating() { pages::drawUpdating(); }
+void ossmDrawWiFiInfo() { pages::drawWiFiInfo(); }
 
 void ossmDrawError() { pages::drawError(); }
 
@@ -155,5 +170,42 @@ void ossmSetNotHomed() {
 }
 
 void ossmResetWiFi() { wm.resetSettings(); }
+
+void ossmDisconnectWiFi() {
+    ESP_LOGI("WiFi", "Disconnecting WiFi and clearing saved network");
+    wm.resetSettings();  // This clears the saved credentials
+    WiFi.disconnect(true, true);  // true, true = save persistent, wipe flash
+    ESP_LOGI("WiFi", "WiFi disconnected and credentials cleared");
+}
+
+void ossmEnterModeMenu() {
+    menuState.context = MenuContextMode;
+    menuState.currentOption = Menu::StrokeEngine;  // Default to first mode
+    ESP_LOGI("Menu", "Entering Mode menu");
+}
+
+void ossmEnterSettingsMenu() {
+    menuState.context = MenuContextSettings;
+    // Set default based on WiFi connection state
+    if (WiFi.status() == WL_CONNECTED) {
+        menuState.currentOption = Menu::WiFiInfo;
+    } else {
+        menuState.currentOption = Menu::WiFiSetup;
+    }
+    ESP_LOGI("Menu", "Entering Settings menu");
+}
+
+void ossmReturnToSettingsMenu() {
+    menuState.context = MenuContextSettings;
+    ESP_LOGI("Menu", "Returning to Settings menu");
+}
+
+void ossmReturnToRootMenu() {
+    menuState.context = MenuContextRoot;
+    menuState.currentOption = Menu::RootMode;
+    ESP_LOGI("Menu", "Returning to Root menu");
+}
+
+void ossmFactoryReset() { pages::runFactoryReset(); }
 
 void ossmRestart() { ESP.restart(); }

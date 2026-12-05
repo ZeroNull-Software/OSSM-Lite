@@ -5,6 +5,8 @@
 #include <cstring>
 #include <string>
 
+#include "SplashLayout.h"
+
 extern "C" {
 #include "qrcode.h"
 }
@@ -201,25 +203,83 @@ namespace ui {
         }
     }
 
-    void drawHelloFrame(u8g2_t* u8g2, const HelloFrame& frame,
-                         const char* version, const char* header) {
+    /**
+     * The stylized 'x' of the splash title: an outlined thick X with a
+     * small filled x floating in its hollow center. Stored as one row
+     * bitmap per scanline (bit X_MARK_SIZE-1-col set per pixel), drawn
+     * with the current draw color.
+     */
+    static void drawCollabMark(u8g2_t* u8g2, int x, int y) {
+        static const uint16_t rows[Splash::X_MARK_SIZE] = {
+            0x707, 0x489, 0x451, 0x222, 0x154, 0x0A8,
+            0x154, 0x222, 0x451, 0x489, 0x707,
+        };
+        for (int row = 0; row < Splash::X_MARK_SIZE; row++) {
+            for (int col = 0; col < Splash::X_MARK_SIZE; col++) {
+                if (rows[row] & (1 << (Splash::X_MARK_SIZE - 1 - col))) {
+                    u8g2_DrawPixel(u8g2, x + col, y + row);
+                }
+            }
+        }
+    }
+
+    /**
+     * Draw the static branding banner: "CYBORGTOP" and "OSSM" sit
+     * either side of the stylized collab mark (an outlined 'X' with a
+     * small filled x in its hollow center) over a full-width underline,
+     * with the firmware version at the bottom left and the zeronull.io
+     * branding at the bottom right.
+     *
+     * Fully static - no animation, wipes or typewriter effects - so it
+     * is drawn once and simply held on screen. Kept as a standalone
+     * helper so any state that wants the branding (splash, homing, ...)
+     * can reuse it. Everything is procedural (lines and a pixel-map
+     * mark), so it adds no bitmap assets and no fonts beyond the ones
+     * already linked in.
+     */
+    void drawSplashBanner(u8g2_t* u8g2, const char* version, const char* centerText) {
+        using namespace Splash;
+
         clearPage(u8g2, true, true);
-        if (header) {
-            setHeader(u8g2, header);
-        }
         u8g2_SetMaxClipWindow(u8g2);
-        u8g2_SetFont(u8g2, Font::title);
-        int startX = 24;
-        int letterSpacing = 20;
-        u8g2_DrawUTF8(u8g2, startX, frame.heights[0], "O");
-        u8g2_DrawUTF8(u8g2, startX + letterSpacing, frame.heights[1], "S");
-        u8g2_DrawUTF8(u8g2, startX + letterSpacing * 2, frame.heights[2], "S");
-        u8g2_DrawUTF8(u8g2, startX + letterSpacing * 3, frame.heights[3], "M");
-        u8g2_SetFont(u8g2, Font::small);
-        u8g2_DrawUTF8(u8g2, 82, 55, "LITE");
+
+        // --- title: two words around the stylized collab mark ---
+        u8g2_SetFont(u8g2, Font::bold);
+        int titleAscent = u8g2_GetAscent(u8g2);
+        int leftW = u8g2_GetUTF8Width(u8g2, strings::splashTitleLeft);
+        int rightW = u8g2_GetUTF8Width(u8g2, strings::splashTitleRight);
+        int titleW = leftW + X_GAP + X_MARK_SIZE + X_GAP + rightW;
+        int titleX = (SCREEN_WIDTH - titleW) / 2;
+        if (titleX < 0) titleX = 0;
+        int titleBaseline = TITLE_TOP + titleAscent;
+        int titleBottom = titleBaseline + 2;
+
+        int markX = titleX + leftW + X_GAP;
+        int markY = titleBaseline - X_MARK_TOP;
+
+        u8g2_DrawUTF8(u8g2, titleX, titleBaseline, strings::splashTitleLeft);
+        u8g2_DrawUTF8(u8g2, markX + X_MARK_SIZE + X_GAP, titleBaseline,
+                      strings::splashTitleRight);
+        drawCollabMark(u8g2, markX, markY);
+
+        // --- static underline spanning the full title ---
+        u8g2_DrawHLine(u8g2, titleX, titleBottom + 2, titleW);
+
+        // --- version bottom left, zeronull.io bottom right, both static ---
+        u8g2_SetFont(u8g2, Font::header);
         if (version) {
-            u8g2_DrawUTF8(u8g2, 1, SCREEN_HEIGHT - 1, version);
+            char buf[24];
+            snprintf(buf, sizeof(buf), "v%s", version);
+            u8g2_DrawUTF8(u8g2, 2, SCREEN_HEIGHT - 2, buf);
         }
+
+        // --- optional centered status line (e.g., homing) ---
+        if (centerText) {
+            drawStr::centered(u8g2, SCREEN_HEIGHT / 2 + 4, centerText);
+        }
+        int urlW = u8g2_GetUTF8Width(u8g2, strings::splashUrl);
+        u8g2_DrawUTF8(u8g2, SCREEN_WIDTH - 2 - urlW, SCREEN_HEIGHT - 2,
+                      strings::splashUrl);
     }
 
     void drawLogo(u8g2_t* u8g2, const LogoData& data) {

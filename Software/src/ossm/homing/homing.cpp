@@ -2,9 +2,7 @@
 
 #include "Strings.h"
 #include "components/HeaderBar.h"
-#include "constants/Pins.h"
 #include "constants/Version.h"
-#include "HelloAnimation.h"
 #include "ossm/Events.h"
 #include "ossm/state/calibration.h"
 #include "ossm/state/error.h"
@@ -45,6 +43,7 @@ namespace homing {
         bool isDouble = homingType == UserConfig::HomingType::DoubleTap;
         bool isNone = homingType == UserConfig::HomingType::None;
         bool isSingle = homingType == UserConfig::HomingType::SingleSided;
+        int limitSwitchTriggerCount = 0; // Number of time the limit switch has been read as 'closed'
 
         if (isNone && calibration.isFirstHomed) {
             stepper->setCurrentPosition(-1 * UserConfig::getStepsPerMM(10));
@@ -64,11 +63,11 @@ namespace homing {
         }
 
         if (xSemaphoreTake(displayMutex, 100) == pdTRUE) {
-            if (stateMachine->is("homing.run"_s)) {
-            ui::drawHelloFrame(display.getU8g2(), ui::HELLO_FRAMES[ui::HELLO_FRAME_COUNT - 1], VERSION, ui::strings::homing);
-            } else {
-            ui::drawHelloFrame(display.getU8g2(), ui::HELLO_FRAMES[ui::HELLO_FRAME_COUNT - 1], VERSION, ui::strings::measuringRail);
-            }
+            // Draw the static banner with an optional centered status line.
+            ui::drawSplashBanner(
+                display.getU8g2(), VERSION,
+                stateMachine->is("homing.run"_s) ? ui::strings::homing
+                                                 : ui::strings::measuringRail);
             refreshPage(true, true);
             xSemaphoreGive(displayMutex);
         }
@@ -103,18 +102,33 @@ namespace homing {
                 break;
             }
 
+
+            // We know we're home if:
+            //  - the measured current is >= UserConfig::getSensorLimit
+            //  - OR we've hit the physical limit switch limitSwitchActivationThreshold times
+
+            bool limitSwitchTriggered = digitalRead(Pins::Driver::limitSwitchPin) == LOW;
+            if (limitSwitchTriggered) {
+                limitSwitchTriggerCount ++;
+            } else {
+                // Reset the limit switch count
+                limitSwitchTriggerCount = 0;
+            }
+
             float current = getAnalogAveragePercent(SampleOnPin{
                                 Pins::Driver::currentSensorPin, 10}) -
                             calibration.currentSensorOffset;
 
             ESP_LOGV("Homing", "Current: %f", current);
+            ESP_LOGV("Homing", "Limit Switch: %d", limitSwitchTriggerCount);
 
-            if (current < UserConfig::getSensorLimit()) {
+            if (current < UserConfig::getSensorLimit() && limitSwitchTriggerCount < Pins::Driver::limitSwitchActivationThreshold) {
+                // Current is too low, AND we've not hit the limit switch threshold
                 vTaskDelay(1);
                 continue;
             }
 
-            ESP_LOGD("Homing", "Current over limit: %f", current);
+            ESP_LOGD("Homing", "Current over limit, or limit switch threshold hit");
             stepper->stopMove();
 
             stepper->setSpeedInHz(UserConfig::getStepsPerMM(UserConfig::getHomingSpeed() * 10.0));

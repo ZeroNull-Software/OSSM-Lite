@@ -17,7 +17,7 @@ I've got a few other features in mind:
  - CyborgTop 360 support (when I get my hands on one!)
 
 ## Getting Started
-The [docs/step_by_step.md](docs/step_by_step.md) page covers everything you need to do to modify your existing machine, and to flash the firmware to an OSSM board. Head over there and follow the guide!
+The [docs/step_by_step.html](docs/step_by_step.html) page covers everything you need to do to modify your existing machine, and to flash the firmware to an OSSM board. Head over there and follow the guide!
 
 ## Questions? Suggestions? Improvements?
 You'll find my contact details at https://zeronull.io

@@ -3,7 +3,9 @@
 #include "constants/Pins.h"
 #include "ossm/homing/homing.h"
 #include "ossm/state/menu.h"
+#include "ossm/state/settings.h"
 #include "utils/analog.h"
+#include <WiFi.h>
 
 bool ossmIsStrokeTooShort() { return homing::isStrokeTooShort(); }
 
@@ -16,3 +18,9 @@ bool ossmIsPreflightSafe() {
 }
 
 Menu ossmGetMenuOption() { return menuState.currentOption; }
+
+bool ossmIsCalibrationOption() { return settings.pattern == StrokePatterns::Calibration; }
+
+bool ossmIsWiFiConnected() { return WiFi.status() == WL_CONNECTED; }
+
+bool ossmIsMenuSubmenu() { return menuState.context != MenuContextRoot; }
