@@ -4,10 +4,17 @@
 #include "NimBLECharacteristic.h"
 #include "NimBLEService.h"
 #include "NimBLEUUID.h"
+#include "validation.hpp"
 
 class FTSCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* pCharacteristic,
                  NimBLEConnInfo& connInfo) override {
+        // Fleshy targets are streamed positions: only accept them while the
+        // streaming task is consuming the queue, so they never go stale.
+        if (!ble_validation::inStreamingIdle()) {
+            ESP_LOGW("NIMBLE", "FTS write rejected outside streaming.idle");
+            return;
+        }
         std::string value = pCharacteristic->getValue();
 
         // Expected format: [position, timeHigh, timeLow]

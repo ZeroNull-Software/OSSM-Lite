@@ -128,6 +128,12 @@ namespace homing {
                 continue;
             }
 
+            // A ReturnToMenu (e.g. BLE go:menu) may have emergency-stopped the
+            // machine mid-loop; never issue further motion in that case.
+            if (!isInCorrectState()) {
+                break;
+            }
+
             ESP_LOGD("Homing", "Current over limit, or limit switch threshold hit");
             stepper->stopMove();
 

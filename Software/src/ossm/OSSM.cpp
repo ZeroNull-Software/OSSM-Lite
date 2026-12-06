@@ -45,6 +45,16 @@ void OSSM::ble_click(String commandString) {
                 stateMachine->process_event(ButtonPress{});
             }
             break;
+        case Commands::goToAdvancedPenetration:
+            if (stateMachine != nullptr &&
+                stateMachine->is("menu.settings"_s)) {
+                stateMachine->process_event(LongPress{});
+            }
+            menuState.currentOption = Menu::AdvancedPenetration;
+            if (stateMachine != nullptr) {
+                stateMachine->process_event(ButtonPress{});
+            }
+            break;
         case Commands::goToMenu:
             if (stateMachine != nullptr) {
                 stateMachine->process_event(ReturnToMenu{});

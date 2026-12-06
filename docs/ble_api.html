@@ -147,10 +147,12 @@
 
     <h3>When is the device visible?</h3>
     <p>
-      The firmware only advertises while it is at rest on an idle screen (<code>menu.idle</code>,
-      <code>menu.settings</code>, <code>wifi.idle</code> or <code>error.idle</code>) and no client is connected. During boot, homing or active
-      play the radio is invisible, and advertising resumes when the device returns to the menu. In practice: scan
-      while the device is sitting on its menu screen, or shortly after boot.
+      The firmware advertises whenever no client is connected, in <strong>any</strong> state — boot, homing,
+      menu, active play or error. The device is always discoverable under its configured name. Instead of
+      hiding the radio, the firmware validates each command against the current state: reads (state, settings,
+      status) always work, writes that change behaviour are only accepted in the mode they belong to, and
+      <code>go:menu</code> (emergency stop) is accepted from anywhere. Advertising pauses only while a client
+      is connected.
     </p>
 
     <h3>What happens on disconnect</h3>
@@ -263,6 +265,11 @@ decodeUuid("4f53534d-436f-6e66-6967-486F6D696E67"); // "OSSMConfigHoming"</code>
         execution, the <a href="#legacy">Legacy state characteristic</a> value is set to
         <code>ok:&lt;your command&gt;</code>. This ack is <em>not</em> notified — read the state characteristic to
         collect it.</li>
+      <li>Commands are also checked against the <strong>current state</strong> at execution time: a write that
+        doesn't apply in the active mode (e.g. <code>set:pattern:3</code> while streaming, or
+        <code>stream:50:500</code> while in the menu) is rejected — the state characteristic reads
+        <code>fail:&lt;your command&gt;</code> instead of <code>ok:</code>. <code>go:menu</code> is never
+        rejected.</li>
     </ol>
     <p class="note">
       The queue is only drained while a client is connected, so commands never execute "offline". Values in
@@ -271,7 +278,7 @@ decodeUuid("4f53534d-436f-6e66-6967-486F6D696E67"); // "OSSMConfigHoming"</code>
     </p>
 
     <h3>Grammar</h3>
-    <pre><code>go:(strokeEngine|streaming|menu)
+    <pre><code>go:(strokeEngine|streaming|advancedPenetration|menu)
 set:(max|min|speed|stroke|depth|sensation|buffer|pattern):(\d|\.)+
 set:wifi:[^|]+\|.+
 stream:(\d|\.)+:\d+</code></pre>
@@ -279,22 +286,23 @@ stream:(\d|\.)+:\d+</code></pre>
     <h3>Command reference</h3>
     <table>
       <thead>
-        <tr><th>Command</th><th>Effect</th></tr>
+        <tr><th>Command</th><th>Accepted in</th><th>Effect</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>go:menu</code></td><td>Emergency-stops motion and returns to the main menu (any unknown <code>go:</code> target also lands here)</td></tr>
-        <tr><td><code>go:strokeEngine</code></td><td>Enters the Stroke Engine play mode (via the menu selection)</td></tr>
-        <tr><td><code>go:streaming</code></td><td>Enters Streaming play mode</td></tr>
-        <tr><td><code>set:speed:X</code></td><td>Sets BLE speed 0–100 (percent). This is the speed source used while playing; the physical knob can optionally act as a limit (see <a href="#legacy">Speed Knob</a>)</td></tr>
-        <tr><td><code>set:max:X</code></td><td>Sets max position (depth) 1–100</td></tr>
-        <tr><td><code>set:min:X</code></td><td>Sets min position 0–99; stroke is recomputed as <code>max − min</code></td></tr>
-        <tr><td><code>set:depth:X</code></td><td>Legacy alias: sets <code>max = X</code> (1–100) and shifts <code>min = X − stroke</code></td></tr>
-        <tr><td><code>set:stroke:X</code></td><td>Legacy: sets stroke length, <code>min = max − X</code></td></tr>
-        <tr><td><code>set:sensation:X</code></td><td>Sensation 0–100 — a pattern-specific parameter (see <a href="#patterns">pattern table</a>)</td></tr>
-        <tr><td><code>set:buffer:X</code></td><td>Latency-compensation buffer 0–100 (a number; distinct from the boolean <a href="#runtime">Buffer</a> toggle)</td></tr>
-        <tr><td><code>set:pattern:X</code></td><td>Selects stroke pattern by index (taken modulo the pattern count, 14)</td></tr>
-        <tr><td><code>set:wifi:SSID|PASSWORD</code></td><td>Accepted by the grammar but <em>ignored</em> on the command channel — Wi-Fi provisioning is done through the dedicated <a href="#config">WiFi characteristic</a></td></tr>
-        <tr><td><code>stream:POS:TIME</code></td><td>Queues a move to position POS (0–100) over TIME milliseconds; switches the device into Streaming mode. Send a sequence of these to puppet the rail</td></tr>
+        <tr><td><code>go:menu</code></td><td><strong>Any state</strong></td><td>Emergency-stops motion and returns to the main menu (any unknown <code>go:</code> target also lands here)</td></tr>
+        <tr><td><code>go:strokeEngine</code></td><td>Menu</td><td>Enters the Stroke Engine play mode (via the menu selection)</td></tr>
+        <tr><td><code>go:streaming</code></td><td>Menu</td><td>Enters Streaming play mode</td></tr>
+        <tr><td><code>go:advancedPenetration</code></td><td>Menu</td><td>Enters Advanced Penetration mode</td></tr>
+        <tr><td><code>set:speed:X</code></td><td>Stroke Engine / Streaming</td><td>Sets BLE speed 0–100 (percent). This is the speed source used while playing; the physical knob can optionally act as a limit (see <a href="#legacy">Speed Knob</a>)</td></tr>
+        <tr><td><code>set:max:X</code></td><td>Stroke Engine / Streaming</td><td>Sets max position (depth) 1–100</td></tr>
+        <tr><td><code>set:min:X</code></td><td>Stroke Engine / Streaming</td><td>Sets min position 0–99; stroke is recomputed as <code>max − min</code></td></tr>
+        <tr><td><code>set:depth:X</code></td><td>Stroke Engine / Streaming</td><td>Legacy alias: sets <code>max = X</code> (1–100) and shifts <code>min = X − stroke</code></td></tr>
+        <tr><td><code>set:stroke:X</code></td><td>Stroke Engine / Streaming</td><td>Legacy: sets stroke length, <code>min = max − X</code></td></tr>
+        <tr><td><code>set:sensation:X</code></td><td>Stroke Engine / Streaming</td><td>Sensation 0–100 — a pattern-specific parameter (see <a href="#patterns">pattern table</a>)</td></tr>
+        <tr><td><code>set:buffer:X</code></td><td>Streaming</td><td>Latency-compensation buffer 0–100 (a number; distinct from the boolean <a href="#runtime">Buffer</a> toggle)</td></tr>
+        <tr><td><code>set:pattern:X</code></td><td>Stroke Engine</td><td>Selects stroke pattern by index (taken modulo the pattern count, 14)</td></tr>
+        <tr><td><code>set:wifi:SSID|PASSWORD</code></td><td>Any state</td><td>Accepted by the grammar but <em>ignored</em> on the command channel — Wi-Fi provisioning is done through the dedicated <a href="#config">WiFi characteristic</a></td></tr>
+        <tr><td><code>stream:POS:TIME</code></td><td>Streaming (<code>streaming.idle</code>)</td><td>Queues a move to position POS (0–100) over TIME milliseconds. Send <code>go:streaming</code> first — this no longer auto-starts Streaming. Send a sequence of these to puppet the rail</td></tr>
       </tbody>
     </table>
 
@@ -324,6 +332,8 @@ console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banan
       (<code>4f53534d-0000-0000-0000-000000000000</code>). All values are strings; positions and speeds are
       percentages of the measured rail (0–100). Unless a row says otherwise, properties are
       <span class="props">R + W + WNR + N</span>, and a read returns the current live value.
+      Reads always work and have no side effects; writes are only accepted while the relevant play mode is
+      active (see rows) — elsewhere the write is ignored and the characteristic keeps the live value.
     </p>
     <table>
       <thead>
@@ -333,32 +343,32 @@ console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banan
         <tr>
           <td><strong>Speed</strong></td>
           <td><code>4f53534d-436f-6d6d-6f6e-005370656564</code></td>
-          <td>Float 0–100 → BLE speed setpoint</td>
+          <td>Float 0–100 → BLE speed setpoint. Stroke Engine / Streaming only</td>
           <td>Current effective speed (may differ while ramping or knob-limited)</td>
         </tr>
         <tr>
           <td><strong>Max Depth</strong></td>
           <td><code>4f53534d-436f-6d6d-6f6e-4d6178446570</code></td>
-          <td>Float 0–100; forced to at least <code>min + 1</code></td>
+          <td>Float 0–100; forced to at least <code>min + 1</code>. Stroke Engine / Streaming only</td>
           <td>Current max position</td>
         </tr>
         <tr>
           <td><strong>Min Depth</strong></td>
           <td><code>4f53534d-436f-6d6d-6f6e-4d696e446570</code></td>
-          <td>Float 0–100; forced to at most <code>max − 1</code></td>
+          <td>Float 0–100; forced to at most <code>max − 1</code>. Stroke Engine / Streaming only</td>
           <td>Current min position</td>
         </tr>
         <tr>
           <td><strong>Sensation</strong></td>
           <td><code>4f53534d-456e-6769-6e65-536174696f6e</code></td>
-          <td>Float 0–100</td>
+          <td>Float 0–100. Stroke Engine / Streaming only</td>
           <td>Current sensation</td>
         </tr>
         <tr>
           <td><strong>Pattern</strong></td>
           <td><code>4f53534d-456e-6769-6e65-50617465726e</code></td>
-          <td>Integer pattern index (mod 14). <em>Side effect:</em> switches the device into Stroke Engine mode</td>
-          <td>Current pattern index. <em>Reading also starts Stroke Engine mode</em></td>
+          <td>Integer pattern index (mod 14). Stroke Engine mode only — send <code>go:strokeEngine</code> first; rejected elsewhere</td>
+          <td>Current pattern index (no side effects)</td>
         </tr>
         <tr>
           <td><strong>Pattern List</strong> <span class="props">(R + W only)</span></td>
@@ -369,8 +379,8 @@ console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banan
         <tr>
           <td><strong>Stream</strong></td>
           <td><code>4f53534d-436f-6d6d-6f6e-53747265616d</code></td>
-          <td><code>"POS:TIME"</code> (position 0–100, milliseconds). <em>Side effect:</em> switches into Streaming mode and queues the move</td>
-          <td><code>"Ready"</code> — and starting Streaming mode</td>
+          <td><code>"POS:TIME"</code> (position 0–100, milliseconds). Streaming mode only (<code>streaming.idle</code>) — send <code>go:streaming</code> first; the value becomes <code>"fail:not_streaming"</code> when rejected</td>
+          <td><code>"Ready"</code>, or <code>"fail:not_streaming"</code> if the last write was rejected (no side effects)</td>
         </tr>
         <tr>
           <td><strong>Buffer</strong> (latency compensation toggle)</td>
@@ -537,7 +547,8 @@ console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banan
     <p>
       "Advanced Penetration" (AP) is the layered motion mode: per-direction depth/speed/acceleration controls plus
       a step-based modifier, with named presets stored in flash. It lives on the OSSM service as four
-      characteristics. Writing to <strong>Control</strong> automatically switches the device into AP mode.
+      characteristics. <strong>Control</strong> writes are only accepted while AP mode is active (enter it with
+      <code>go:advancedPenetration</code>); elsewhere they are rejected with <code>fail:&lt;your command&gt;</code>.
     </p>
     <table>
       <thead>
@@ -853,16 +864,18 @@ await state.startNotifications();</code></pre>
         <em>number</em> used for that compensation.</li>
       <li><strong>Offset returns the buffer number.</strong> Reading Offset gives the latency-buffer value set by
         <code>set:buffer:X</code>, not a positional offset.</li>
-      <li><strong>Reads can have side effects.</strong> Reading Pattern or Stream switches the device into Stroke
-        Engine / Streaming mode respectively. Writing AP Control switches into Advanced Penetration mode.</li>
+      <li><strong>Writes are mode-gated.</strong> Reads are side-effect free and always available, but writes
+        that change behaviour only apply in their mode: Pattern in Stroke Engine, Stream in Streaming, AP
+        Control in Advanced Penetration. Switch modes explicitly with the <code>go:</code> commands first.</li>
       <li><strong>Acks are not notified.</strong> <code>ok:…</code>/<code>fail:…</code>/<code>error:…</code>
         responses are written into characteristic values silently — you must read the characteristic back.</li>
       <li><strong>Rate limits.</strong> Device-name writes and AP preset writes are ignored if they arrive less
         than a second after the previous one.</li>
       <li><strong>Command numbers are unsigned.</strong> The command grammar accepts digits and dots only — no
         negative numbers, no exponents. Values are expected in 0–100.</li>
-      <li><strong>Advertising pauses while busy.</strong> You can't connect (or reconnect) while the device is
-        homing or playing — it must be on an idle screen. Plan provisioning flows accordingly.</li>
+      <li><strong>Advertising is always on when unconnected.</strong> You can connect (or reconnect) in any
+        state — boot, homing, play or error. Commands are validated per state instead, so expect
+        <code>fail:</code> for writes that don't apply in the current mode.</li>
       <li><strong>Notifications are change-driven.</strong> There's no periodic telemetry other than on state
         change; poll with reads if you need continuous values (e.g. speed while ramping).</li>
       <li><strong>Config writes persist immediately.</strong> Every configuration characteristic write goes

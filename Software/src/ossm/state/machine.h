@@ -32,6 +32,11 @@ struct OSSMStateMachine {
 
             "homing"_s / startHoming = "homing.run"_s,
             "homing.run"_s + error = "error"_s,
+            // Emergency stop (e.g. BLE go:menu) works from anywhere, including
+            // mid-homing/measuring. The homing task re-checks the state before
+            // issuing further motion.
+            "homing.run"_s + returnToMenu / emergencyStop = "menu"_s,
+            "measure.run"_s + returnToMenu / emergencyStop = "menu"_s,
             "homing.run"_s + done[isFirstHomed] / startHoming = "measure.run"_s,
             "homing.run"_s + done[(isOption(Menu::AdvancedPenetration))] / setHomed = "advancedPenetration"_s,
             "homing.run"_s + done[(isOption(Menu::StrokeEngine))] / setHomed = "strokeEngine"_s,
@@ -140,10 +145,12 @@ struct OSSMStateMachine {
             "wifi.idle"_s + done / stopWifiPortal = "menu"_s,
             "wifi.idle"_s + buttonPress / stopWifiPortal = "menu"_s,
             "wifi.idle"_s + longPress / resetWiFi = "restart"_s,
+            "wifi.idle"_s + returnToMenu / stopWifiPortal = "menu"_s,
             
             "wifiInfo"_s / drawWiFiInfo = "wifiInfo.idle"_s,
             "wifiInfo.idle"_s + buttonPress = "menu"_s,
             "wifiInfo.idle"_s + longPress = "menu"_s,
+            "wifiInfo.idle"_s + returnToMenu = "menu"_s,
 
             "error"_s / drawError = "error.idle"_s,
             "error.idle"_s + buttonPress / restart = X,

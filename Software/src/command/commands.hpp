@@ -13,6 +13,7 @@ enum class Commands {
     // GO TO
     goToStrokeEngine,
     goToStreaming,
+    goToAdvancedPenetration,
     goToMenu,
 
     // SET VALUES (current)
@@ -142,6 +143,7 @@ inline CommandValue commandFromString(const String& str) {
     if (str.startsWith("go:")) {
         if (str == "go:strokeEngine") return {Commands::goToStrokeEngine, 0, 0};
         if (str == "go:streaming") return {Commands::goToStreaming, 0, 0};
+        if (str == "go:advancedPenetration") return {Commands::goToAdvancedPenetration, 0, 0};
         if (str == "go:menu") return {Commands::goToMenu, 0, 0};
         return {Commands::goToMenu, 0, 0};  // Default
     }
