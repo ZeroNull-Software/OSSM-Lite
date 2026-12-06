@@ -11,7 +11,6 @@ bool ossmIsPreflightSafe();
 Menu ossmGetMenuOption();
 bool ossmIsCalibrationOption();
 bool ossmIsWiFiConnected();
-bool ossmIsMenuSubmenu();
 
 namespace guards {
 
@@ -33,10 +32,6 @@ namespace guards {
 
     // Guard for checking if WiFi is connected
     constexpr auto isWiFiConnected = []() { return ossmIsWiFiConnected(); };
-
-    // Guard for checking if the menu is showing a submenu (Mode/Settings),
-    // i.e. one level below the root.
-    constexpr auto isMenuSubmenu = []() { return ossmIsMenuSubmenu(); };
 
     constexpr auto isFirstHomed = []() { return calibration.isFirstHomed; };
 

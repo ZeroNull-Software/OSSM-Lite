@@ -148,7 +148,7 @@
     <h3>When is the device visible?</h3>
     <p>
       The firmware only advertises while it is at rest on an idle screen (<code>menu.idle</code>,
-      <code>wifi.idle</code> or <code>error.idle</code>) and no client is connected. During boot, homing or active
+      <code>menu.settings</code>, <code>wifi.idle</code> or <code>error.idle</code>) and no client is connected. During boot, homing or active
       play the radio is invisible, and advertising resumes when the device returns to the menu. In practice: scan
       while the device is sitting on its menu screen, or shortly after boot.
     </p>
@@ -785,7 +785,7 @@ console.log(decoder.decode(fw)); // "1.6.2"</code></pre>
     <table>
       <tbody>
         <tr><td>Boot</td><td><code>idle</code>, <code>hello</code>, <code>homing</code>, <code>homing.run</code>, <code>measure.run</code></td></tr>
-        <tr><td>Menu</td><td><code>menu</code>, <code>menu.idle</code></td></tr>
+        <tr><td>Menu</td><td><code>menu</code>, <code>menu.idle</code> (root: three modes + Settings), <code>menu.settings</code></td></tr>
         <tr><td>Stroke Engine</td><td><code>strokeEngine</code>, <code>strokeEngine.preflight</code>, <code>strokeEngine.idle</code>, <code>strokeEngine.stopping</code>, <code>strokeEngine.pattern</code>, <code>strokeEngine.speedCheck</code>, <code>usercalibration</code></td></tr>
         <tr><td>Streaming</td><td><code>streaming</code>, <code>streaming.preflight</code>, <code>streaming.idle</code></td></tr>
         <tr><td>Advanced Penetration</td><td><code>advancedPenetration</code>, <code>advancedPenetration.preflight</code>, <code>advancedPenetration.idle</code>, <code>advancedPenetration.presets</code></td></tr>

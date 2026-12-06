@@ -32,7 +32,6 @@ namespace ui {
         static const char restart[] PROGMEM = "Restart";
         static const char reboot[] PROGMEM = "Reboot";
         static const char settings[] PROGMEM = "Settings";
-        static const char mode[] PROGMEM = "Mode";
         static const char skip[] PROGMEM = "Click to exit";
         static const char resetOkReleaseToReboot[] PROGMEM =
             "Reset ok. Release button to reboot.";

@@ -24,12 +24,22 @@ void OSSM::ble_click(String commandString) {
 
     switch (command.command) {
         case Commands::goToStrokeEngine:
+            // Leave the Settings submenu first so the mode selection is
+            // evaluated against the root menu.
+            if (stateMachine != nullptr &&
+                stateMachine->is("menu.settings"_s)) {
+                stateMachine->process_event(LongPress{});
+            }
             menuState.currentOption = Menu::StrokeEngine;
             if (stateMachine != nullptr) {
                 stateMachine->process_event(ButtonPress{});
             }
             break;
         case Commands::goToStreaming:
+            if (stateMachine != nullptr &&
+                stateMachine->is("menu.settings"_s)) {
+                stateMachine->process_event(LongPress{});
+            }
             menuState.currentOption = Menu::Streaming;
             if (stateMachine != nullptr) {
                 stateMachine->process_event(ButtonPress{});

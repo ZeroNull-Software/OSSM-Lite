@@ -49,21 +49,25 @@ struct OSSMStateMachine {
 
             "menu"_s / (drawMenu) = "menu.idle"_s,
 
-            "menu.idle"_s + buttonPress[(isOption(Menu::RootMode))] / (enterModeMenu) = "menu.idle"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::RootSettings))] / (enterSettingsMenu) = "menu.idle"_s,
-            
+            // Root menu: the three play modes plus Settings. Returning from a
+            // mode lands back here ("menu"_s above), at the root menu.
             "menu.idle"_s + buttonPress[(isOption(Menu::StrokeEngine))] = "strokeEngine"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::Streaming))] = "streaming"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::AdvancedPenetration))] = "advancedPenetration"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.idle"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
+            "menu.idle"_s + buttonPress[(isOption(Menu::Settings))] = "menu.settings"_s,
             "menu.idle"_s + doubleBoardPress / reverseRail = "menu.idle"_s,
-            
-            // Long press inside a submenu (Mode/Settings) goes back one level
-            // to the root. At the root a long press is a no-op.
-            "menu.idle"_s + longPress[isMenuSubmenu] / returnToRootMenu = "menu.idle"_s,
+            // Long press at the root menu is a no-op.
+
+            // Settings submenu, modelled as its own state. The menu draw task
+            // keeps running across menu.idle <-> menu.settings transitions and
+            // re-seeds the selection at the first item of the new menu.
+            "menu.settings"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.settings"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
+            "menu.settings"_s + doubleBoardPress / reverseRail = "menu.settings"_s,
+            // Long press inside Settings goes back to the root menu.
+            "menu.settings"_s + longPress = "menu.idle"_s,
 
             "advancedPenetration"_s [isNotHomed] = "homing"_s,
             "advancedPenetration"_s [isPreflightSafe] / (startAdvancedPenetration) = "advancedPenetration.idle"_s,
