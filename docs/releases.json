@@ -1,0 +1,66 @@
+{
+  "releases": [
+    {
+      "version": "2026.12.003",
+      "date": "2026-12-06T13:22:22.506Z",
+      "url": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/tag/2026.12.003",
+      "assets": {
+        "firmware.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/firmware.bin",
+        "partitions.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/partitions.bin",
+        "bootloader.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/bootloader.bin",
+        "boot_app0.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/boot_app0.bin"
+      },
+      "prs": [
+        {
+          "number": 14,
+          "title": "Feat/GitHub release downloads",
+          "url": "https://github.com/ZeroNull-Software/OSSM-Lite/pull/14",
+          "branch": "feat/github-release-downloads",
+          "merged": "2026-12-06T13:17:10Z",
+          "body": ""
+        }
+      ]
+    },
+    {
+      "version": "2026.12.002",
+      "date": "2026-12-06T12:30:30Z",
+      "url": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/tag/2026.12.002",
+      "assets": {
+        "bootloader.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.002/bootloader.bin",
+        "docs.zip": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.002/docs.zip",
+        "firmware.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.002/firmware.bin",
+        "partitions.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.002/partitions.bin"
+      },
+      "prs": []
+    },
+    {
+      "version": "2026.12.001",
+      "date": "2026-12-06T11:56:45Z",
+      "url": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/tag/2026.12.001",
+      "assets": {
+        "bootloader.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.001/bootloader.bin",
+        "docs.zip": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.001/docs.zip",
+        "firmware.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.001/firmware.bin",
+        "partitions.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.001/partitions.bin"
+      },
+      "prs": [
+        {
+          "number": 7,
+          "title": "Feat/physical limit switch",
+          "url": "https://github.com/ZeroNull-Software/OSSM-Lite/pull/7",
+          "branch": "feat/physical_limit_switch",
+          "merged": "2026-09-06T16:07:40Z",
+          "body": ""
+        },
+        {
+          "number": 8,
+          "title": "Feat/pattern change safety",
+          "url": "https://github.com/ZeroNull-Software/OSSM-Lite/pull/8",
+          "branch": "feat/pattern_change_safety",
+          "merged": "2026-09-06T16:08:14Z",
+          "body": ""
+        }
+      ]
+    }
+  ]
+}
