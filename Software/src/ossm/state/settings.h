@@ -12,7 +12,7 @@ extern struct SettingPercents {
     float stroke;
     float buffer;
     float speedKnob;
-    float speedBLE;
+    float speedRemote;  // speed setpoint from a remote client (BLE or HTTP)
     StrokePatterns pattern;
     ui::PlayControls playControl = ui::PlayControls::MIN_POSITION;
 } settings;

@@ -49,12 +49,10 @@ void OSSM::ble_click(String commandString) {
             }
             break;
         case Commands::setSpeed:
-            // BLE devices can be trusted to send true value
-            // and can bypass potentiomer smoothing logic
-            bleState.lastSpeedCommandWasFromBLE = true;
-            // Use speed knob config to determine how to handle BLE speed
-            // command
-            settings.speedBLE = command.value;
+            // Remote clients (BLE/HTTP) can be trusted to send true values
+            // and bypass the potentiometer smoothing logic
+            commsState.lastSpeedCommandWasRemote = true;
+            settings.speedRemote = command.value;
             break;
         case Commands::setDepth:
             command.value = constrain(command.value, 1.0f, 100.0f);

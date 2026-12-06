@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#include "ossm/state/ble.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/calibration.h"
 #include "ossm/state/menu.h"
 #include "ossm/state/settings.h"
@@ -12,7 +12,7 @@
  * OSSM class - Minimal backward compatibility shim
  *
  * This class is being deprecated in favor of:
- * - Global state singletons (settings, calibration, bleState, etc.)
+ * - Global state singletons (settings, calibration, commsState, etc.)
  * - Stateless feature modules (pages::, homing::, menu::, etc.)
  *
  * The class is kept temporarily for:

@@ -3,7 +3,7 @@
 #include "Strings.h"
 #include "constants/Pins.h"
 #include "services/board.h"
-#include "ossm/state/ble.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/settings.h"
 #include "ossm/state/state.h"
 #include "services/display.h"
@@ -39,13 +39,13 @@ static void drawPatternControlsTask(void *pvParameters) {
         float nextspeedKnob = getAnalogAveragePercent(SampleOnPin{Pins::Remote::speedPotPin, 50});
         
         if (abs(nextspeedKnob - settings.speedKnob) > 1.0 && nextspeedKnob <= settings.speed ) {
-            resetLastSpeedCommandWasFromBLE();
+            resetLastSpeedCommandWasRemote();
         }
 
         float nextspeed = nextspeedKnob;
         settings.speedKnob = nextspeedKnob;
-        if (settings.speedBLE > 0.0 && wasLastSpeedCommandFromBLE()) {
-            nextspeed = settings.speedBLE;
+        if (settings.speedRemote > 0.0 && wasLastSpeedCommandFromRemote()) {
+            nextspeed = settings.speedRemote;
         }
 
         if (nextspeed != settings.speed) {

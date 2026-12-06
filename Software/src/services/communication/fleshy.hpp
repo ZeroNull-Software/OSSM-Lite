@@ -11,7 +11,7 @@ class FTSCallbacks : public NimBLECharacteristicCallbacks {
                  NimBLEConnInfo& connInfo) override {
         // Fleshy targets are streamed positions: only accept them while the
         // streaming task is consuming the queue, so they never go stale.
-        if (!ble_validation::inStreamingIdle()) {
+        if (!comms_validation::inStreamingIdle()) {
             ESP_LOGW("NIMBLE", "FTS write rejected outside streaming.idle");
             return;
         }

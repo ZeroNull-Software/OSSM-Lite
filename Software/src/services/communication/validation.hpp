@@ -5,16 +5,17 @@
 #include "command/commands.hpp"
 
 /**
- * Per-command validity gates for BLE writes.
+ * Per-command validity gates shared by the remote interfaces (BLE and HTTP).
  *
- * The device advertises in every state; instead of hiding the radio, each
- * command that changes machine behaviour is validated against the current
- * state. Reads are never gated. Emergency stops (go:menu) always pass.
+ * The device is always reachable; instead of hiding the interfaces, each
+ * command/write that changes machine behaviour is validated against the
+ * current state. Reads are never gated. Emergency stops (BLE go:menu /
+ * HTTP POST /stop) always pass.
  *
  * The state names are flat dotted strings (not composite states), so each
  * sub-state of a mode must be listed explicitly.
  */
-namespace ble_validation {
+namespace comms_validation {
 
 // True while the Stroke Engine owns the machine (any sub-state). Parameter
 // writes are safe in all of them: the engine task picks settings up when it
@@ -104,6 +105,6 @@ inline bool isCommandAllowed(Commands command) {
     return false;
 }
 
-}  // namespace ble_validation
+}  // namespace comms_validation
 
 #endif  // OSSM_COMMUNICATION_VALIDATION_HPP

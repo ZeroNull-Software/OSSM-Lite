@@ -40,7 +40,7 @@
 #include "generated/openapi_spec_json.h"
 #include "generated/root_page_html.h"
 #include "MenuItems.h"
-#include "ossm/state/ble.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/settings.h"
 #include "ossm/state/state.h"
 #include "services/encoder.h"
@@ -77,7 +77,7 @@ static String currentStateName() {
     return name;
 }
 
-// Per-state validity gates are shared with BLE (ble_validation namespace) so
+// Per-state validity gates are shared with BLE (comms_validation namespace) so
 // both interfaces accept writes in exactly the same states.
 
 // ---------------------------------------------------------------------------
@@ -295,7 +295,7 @@ static bool enterMode(Menu mode) {
     if (!stateMachine->is("menu.idle"_s)) {
         return false;
     }
-    settings.speedBLE = 0.0;
+    settings.speedRemote = 0.0;
     switch (mode) {
         case Menu::StrokeEngine:
             stateMachine->process_event(GoToStrokeEngine{});
@@ -325,10 +325,10 @@ void handleStop() {
 }
 
 void handleStartStrokeEngine() {
-    if (!ble_validation::inStrokeEngine()) {
+    if (!comms_validation::inStrokeEngine()) {
         enterMode(Menu::StrokeEngine);
     }
-    if (ble_validation::inStrokeEngine()) {
+    if (comms_validation::inStrokeEngine()) {
         JsonDocument doc;
         doc["success"] = true;
         doc["state"] = currentStateName();
@@ -340,10 +340,10 @@ void handleStartStrokeEngine() {
 }
 
 void handleStartStreaming() {
-    if (!ble_validation::inStreaming()) {
+    if (!comms_validation::inStreaming()) {
         enterMode(Menu::Streaming);
     }
-    if (ble_validation::inStreaming()) {
+    if (comms_validation::inStreaming()) {
         JsonDocument doc;
         doc["success"] = true;
         doc["state"] = currentStateName();
@@ -355,10 +355,10 @@ void handleStartStreaming() {
 }
 
 void handleStartAdvancedPenetration() {
-    if (!ble_validation::inAdvancedPenetration()) {
+    if (!comms_validation::inAdvancedPenetration()) {
         enterMode(Menu::AdvancedPenetration);
     }
-    if (ble_validation::inAdvancedPenetration()) {
+    if (comms_validation::inAdvancedPenetration()) {
         JsonDocument doc;
         doc["success"] = true;
         doc["state"] = currentStateName();
@@ -370,7 +370,7 @@ void handleStartAdvancedPenetration() {
 }
 
 void handleSetSpeed() {
-    if (!ble_validation::inPlayMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Speed can only be changed in streaming or stroke engine mode");
         return;
@@ -381,8 +381,8 @@ void handleSetSpeed() {
         return;
     }
     // Mirror BLE SpeedCallbacks: trusted remote speed bypasses knob smoothing
-    bleState.lastSpeedCommandWasFromBLE = true;
-    settings.speedBLE = value;
+    commsState.lastSpeedCommandWasRemote = true;
+    settings.speedRemote = value;
     pulseForCommunication();
 
     JsonDocument doc;
@@ -392,7 +392,7 @@ void handleSetSpeed() {
 }
 
 void handleSetMinPosition() {
-    if (!ble_validation::inPlayMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Position can only be changed in streaming or stroke engine mode");
         return;
@@ -420,7 +420,7 @@ void handleSetMinPosition() {
 }
 
 void handleSetMaxPosition() {
-    if (!ble_validation::inPlayMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Position can only be changed in streaming or stroke engine mode");
         return;
@@ -448,7 +448,7 @@ void handleSetMaxPosition() {
 }
 
 void handleSetPattern() {
-    if (!ble_validation::inStrokeEngine()) {
+    if (!comms_validation::inStrokeEngine()) {
         sendError(400, "Bad Request",
                   "Pattern can only be changed in stroke engine mode");
         return;
@@ -471,7 +471,7 @@ void handleSetPattern() {
 }
 
 void handleSetSensation() {
-    if (!ble_validation::inPlayMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Sensation can only be changed in streaming or stroke engine mode");
         return;
@@ -495,7 +495,7 @@ void handleSetSensation() {
 
 void handleSetBuffer() {
     // The latency buffer is only consumed by the streaming task.
-    if (!ble_validation::inStreaming()) {
+    if (!comms_validation::inStreaming()) {
         sendError(400, "Bad Request",
                   "Buffer can only be changed in streaming mode");
         return;
@@ -520,7 +520,7 @@ void handleSetBuffer() {
 void handleStream() {
     // Motion targets only make sense while the streaming task is consuming
     // the queue (mirrors BLE stream: / the Stream characteristic).
-    if (!ble_validation::inStreamingIdle()) {
+    if (!comms_validation::inStreamingIdle()) {
         sendError(400, "Bad Request",
                   "Stream targets are only accepted in streaming mode");
         return;
@@ -617,7 +617,7 @@ void initHttpServer() {
     httpServer.on("/openapi.json", HTTP_GET, handleOpenAPI);
 
     // Authenticated motion routes. /stop is accepted in any state; the rest
-    // share the BLE per-mode validity gates (ble_validation).
+    // share the per-mode validity gates with BLE (comms_validation).
     httpServer.on("/stop", HTTP_POST, withAuth(handleStop));
     httpServer.on("/start/strokeengine", HTTP_POST, withAuth(handleStartStrokeEngine));
     httpServer.on("/start/streaming", HTTP_POST, withAuth(handleStartStreaming));

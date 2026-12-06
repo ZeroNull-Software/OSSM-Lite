@@ -168,7 +168,7 @@ void nimbleLoop(void* pvParameters) {
             // executes in a state where it makes sense. go:menu (emergency
             // stop) is always allowed. Validate at execution time so queued
             // commands are judged against the state they run in.
-            if (ble_validation::isCommandAllowed(
+            if (comms_validation::isCommandAllowed(
                     commandFromString(cmd).command)) {
                 ossm->ble_click(cmd);
                 pChr->setValue("ok:" + cmd);

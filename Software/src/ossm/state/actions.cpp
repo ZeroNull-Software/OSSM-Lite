@@ -70,7 +70,7 @@ void ossmCancelUserCalibration() {
 
 void ossmResetSettingsStrokeEngine() {
     settings.speed = 0;
-    settings.speedBLE = 0;
+    settings.speedRemote = 0;
     settings.minPosition = 0;
     settings.maxPosition = 20;
     settings.stroke = 20;

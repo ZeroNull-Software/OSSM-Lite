@@ -4,7 +4,7 @@
 // #include <queue>
 #include <regex>
 
-#include "ossm/state/ble.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/settings.h"
 #include "ossm/state/state.h"
 #include "queue.h"
@@ -51,14 +51,14 @@ class SpeedCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
         // Speed only means something while a play mode owns the machine.
         // Reject elsewhere and restore the live value so reads stay truthful.
-        if (!ble_validation::inPlayMode()) {
+        if (!comms_validation::inPlayMode()) {
             ESP_LOGW("NIMBLE", "Speed write rejected outside a play mode");
             pCharacteristic->setValue(String(settings.speed));
             return;
         }
         float value = std::stof(pCharacteristic->getValue());
-        bleState.lastSpeedCommandWasFromBLE = true;
-        settings.speedBLE = constrain(value, 0.0, 100.0);
+        commsState.lastSpeedCommandWasRemote = true;
+        settings.speedRemote = constrain(value, 0.0, 100.0);
         pulseForCommunication();
     }
     void onRead(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
@@ -68,7 +68,7 @@ class SpeedCallbacks : public NimBLECharacteristicCallbacks {
 
 class MaxDepthCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
-        if (!ble_validation::inPlayMode()) {
+        if (!comms_validation::inPlayMode()) {
             ESP_LOGW("NIMBLE", "Max depth write rejected outside a play mode");
             pCharacteristic->setValue(String(settings.maxPosition));
             return;
@@ -89,7 +89,7 @@ class MaxDepthCallbacks : public NimBLECharacteristicCallbacks {
 
 class MinDepthCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
-        if (!ble_validation::inPlayMode()) {
+        if (!comms_validation::inPlayMode()) {
             ESP_LOGW("NIMBLE", "Min depth write rejected outside a play mode");
             pCharacteristic->setValue(String(settings.minPosition));
             return;
@@ -110,7 +110,7 @@ class MinDepthCallbacks : public NimBLECharacteristicCallbacks {
 
 class SensationCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
-        if (!ble_validation::inPlayMode()) {
+        if (!comms_validation::inPlayMode()) {
             ESP_LOGW("NIMBLE", "Sensation write rejected outside a play mode");
             pCharacteristic->setValue(String(settings.sensation));
             return;
@@ -130,7 +130,7 @@ class StrokeEnginePatternCallbacks : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
         // Pattern selection only applies to the Stroke Engine; enter the mode
         // explicitly (go:strokeEngine) first. No mode-switching side effect.
-        if (!ble_validation::inStrokeEngine()) {
+        if (!comms_validation::inStrokeEngine()) {
             ESP_LOGW("NIMBLE", "Pattern write rejected outside Stroke Engine mode");
             pCharacteristic->setValue(String((int)settings.pattern));
             return;
@@ -162,7 +162,7 @@ class StreamCallbacks : public NimBLECharacteristicCallbacks {
         // Motion targets only make sense while the streaming task is running;
         // enter the mode explicitly (go:streaming) first. No mode-switching
         // side effect, and no queueing of targets that would go stale.
-        if (!ble_validation::inStreamingIdle()) {
+        if (!comms_validation::inStreamingIdle()) {
             ESP_LOGW("NIMBLE", "Stream write rejected outside streaming.idle");
             pCharacteristic->setValue("fail:not_streaming");
             return;
