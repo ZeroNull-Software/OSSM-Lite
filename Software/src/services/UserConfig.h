@@ -15,7 +15,9 @@ namespace UserConfig {
     namespace defaults {
         constexpr float speedCurve = 0.8;
         constexpr float sensorLimit = 2.5;
-        constexpr const char* deviceName = "CYBORGTOP";
+        // Fallback only: the persisted default is a randomly generated
+        // OSSM-XXXXXXX name (see writeDefaultConfig in UserConfig.cpp).
+        constexpr const char* deviceName = "OSSM";
         constexpr bool direction = false;
         constexpr bool reHome = false;
         constexpr int homingType = SingleSided;

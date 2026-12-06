@@ -109,7 +109,10 @@ class RenameConfigCallbacks : public NimBLECharacteristicCallbacks {
         int currentTime = millis();
         if (currentTime - lastPresetCommand > 1000) {
             String value = pCharacteristic->getValue();
-            value = value.substring(0, 8);
+            // Allow names at least as long as the generated default
+            // (OSSM-XXXXXXX, 12 chars) while keeping the advertised
+            // name within the BLE scan response budget.
+            value = value.substring(0, 20);
             UserConfig::setDeviceName(value);
         }
         lastPresetCommand = currentTime;

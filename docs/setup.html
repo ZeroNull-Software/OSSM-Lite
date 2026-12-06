@@ -189,13 +189,14 @@
         label: "Device name",
         uuid: "4f53534d-436f-6e66-6967-52656e616d65",
         type: "text",
-        default: "CYBORGTOP",
+        default: "OSSM-XXXXXXX",
         hint: "The name the device advertises over BLE (and shows on its screen). " +
-              "Maximum 8 characters — longer names are truncated by the firmware. " +
+              "A random OSSM-XXXXXXX name is generated on first boot / factory reset. " +
+              "Maximum 20 characters — longer names are truncated by the firmware. " +
               "Takes effect after the next restart.",
         validate: (v) => {
           if (v.length === 0) return "Name must not be empty.";
-          if (v.length > 8) return "Name must be 8 characters or fewer.";
+          if (v.length > 20) return "Name must be 20 characters or fewer.";
           return null;
         },
       },

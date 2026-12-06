@@ -2,6 +2,8 @@
 
 #include <Preferences.h>
 
+#include "esp_random.h"
+
 namespace UserConfig {
     Preferences userConfig;
     std::string deviceName = "";
@@ -23,14 +25,42 @@ namespace UserConfig {
     const char* prefsInitializedKey = "is_prefs_init";
 
     /**
+     * Generates a random Bluetooth device name of the form OSSM-XXXXXXX,
+     * where each X is drawn from a restricted character set that avoids
+     * confusing characters (no i, j, l, o, q, 0, 1). Used as the default
+     * name on first boot and after a factory reset, so every device
+     * advertises a unique name out of the box.
+     */
+    static String generateRandomDeviceName() {
+        const char charset[] = "abcdefghkmnprstuvwxyz23456789-$!";
+        const size_t charsetSize = sizeof(charset) - 1;  // 32: uniform modulo
+        const size_t suffixLength = 7;
+
+        // ESP32 hardware RNG. std::random_device is deterministic on this
+        // toolchain (same sequence every call), which would make every
+        // factory reset produce an identical name. esp_random() is truly
+        // random while WiFi/BLE are enabled and uses negligible stack.
+        String name = "OSSM-";
+        name.reserve(5 + suffixLength);
+        for (size_t i = 0; i < suffixLength; i++) {
+            name += charset[esp_random() % charsetSize];
+        }
+        return name;
+    }
+
+    /**
      * Writes every built-in default (UserConfig::defaults) to the
      * preferences namespace. The handle must already be open read/write.
      * Keys must stay in sync with the getters/setters below.
+     * The device name is generated randomly instead of using a fixed
+     * default, so each factory reset yields a fresh OSSM-XXXXXXX name.
      */
     static void writeDefaultConfig() {
         userConfig.putFloat("SpeedCurve", defaults::speedCurve);
         userConfig.putFloat("SensorLimit", defaults::sensorLimit);
-        userConfig.putString("DeviceName", defaults::deviceName);
+        String deviceName = generateRandomDeviceName();
+        userConfig.putString("DeviceName", deviceName);
+        ESP_LOGI(tag, "Generated default device name: %s", deviceName.c_str());
         userConfig.putBool("Direction", defaults::direction);
         userConfig.putBool("ReHome", defaults::reHome);
         userConfig.putInt("HomingType", defaults::homingType);

@@ -138,7 +138,7 @@
       </thead>
       <tbody>
         <tr><td>Role</td><td>GATT peripheral (server)</td></tr>
-        <tr><td>Advertised name</td><td>The configured device name (default <code>CYBORGTOP</code>, see <a href="#config">Rename</a>)</td></tr>
+        <tr><td>Advertised name</td><td>The configured device name (a random <code>OSSM-XXXXXXX</code> name generated on first boot / factory reset, see <a href="#config">Rename</a>)</td></tr>
         <tr><td>Advertised services</td><td>OSSM, Legacy, Device Information, Fleshy (scan response enabled)</td></tr>
         <tr><td>MTU</td><td>Server requests a 512-byte MTU exchange on connect, so full state JSON and preset payloads fit in one packet</td></tr>
         <tr><td>Security</td><td>Secure Connections pairing flag set; no bonding, PIN or encryption is required for normal use</td></tr>
@@ -417,7 +417,7 @@ console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banan
         <tr>
           <td><strong>Device name</strong></td>
           <td><code>4f53534d-436f-6e66-6967-52656e616D65</code></td>
-          <td>String, truncated to 8 chars</td>
+          <td>String, truncated to 20 chars</td>
           <td><code>CYBORGTOP</code></td>
           <td>Also the BLE advertised name (applies after restart). Rate-limited: writes within 1 s of the last are dropped</td>
         </tr>
