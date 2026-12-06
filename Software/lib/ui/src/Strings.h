@@ -15,8 +15,8 @@ namespace ui {
         // ============================================================
         // Branding banner (see ui::drawSplashBanner)
         // ============================================================
-        // Drawn as two words with the stylized collab mark between them,
-        // not as one string.
+        // Drawn as two words with the plain collab 'x' mark between
+        // them (as in the docs logo), not as one string.
         static const char splashTitleLeft[] PROGMEM = "CYBORGTOP";
         static const char splashTitleRight[] PROGMEM = "OSSM";
         static const char splashUrl[] PROGMEM = "zeronull.io";

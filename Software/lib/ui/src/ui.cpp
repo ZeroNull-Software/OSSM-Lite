@@ -204,38 +204,43 @@ namespace ui {
     }
 
     /**
-     * The stylized 'x' of the splash title: an outlined thick X with a
-     * small filled x floating in its hollow center. Stored as one row
-     * bitmap per scanline (bit X_MARK_SIZE-1-col set per pixel), drawn
-     * with the current draw color.
+     * The 'x' of the splash title: a plain X made of two straight
+     * diagonal strokes, the low-DPI take on the docs logo mark (the SVG
+     * path "M3 3 97 97M97 3 3 97" in docs/index.html). No outline, no
+     * hollow center. Each scanline draws a short horizontal run of
+     * Splash::X_STROKE pixels on each diagonal, clamped so the stroke
+     * ends stay inside the size x size box (butt-cap ends, like the
+     * SVG). Even-width strokes lean toward the vertical center so the
+     * mark stays mirror-symmetric on both axes. Drawn with the current
+     * draw color.
      */
-    static void drawCollabMark(u8g2_t* u8g2, int x, int y) {
-        static const uint16_t rows[Splash::X_MARK_SIZE] = {
-            0x707, 0x489, 0x451, 0x222, 0x154, 0x0A8,
-            0x154, 0x222, 0x451, 0x489, 0x707,
-        };
-        for (int row = 0; row < Splash::X_MARK_SIZE; row++) {
-            for (int col = 0; col < Splash::X_MARK_SIZE; col++) {
-                if (rows[row] & (1 << (Splash::X_MARK_SIZE - 1 - col))) {
-                    u8g2_DrawPixel(u8g2, x + col, y + row);
-                }
+    static void drawCollabMark(u8g2_t* u8g2, int x, int y, int size) {
+        const int t = Splash::X_STROKE;
+        for (int row = 0; row < size; row++) {
+            int bias = (2 * row < size) ? (t - 1) / 2 : t / 2;
+            // Top-left -> bottom-right diagonal and its mirror image.
+            int starts[2] = {row - bias, size - t - row + bias};
+            for (int start : starts) {
+                if (start < 0) start = 0;
+                if (start > size - t) start = size - t;
+                u8g2_DrawHLine(u8g2, x + start, y + row, t);
             }
         }
     }
 
     /**
-     * Draw the static branding banner: "CYBORGTOP" and "OSSM" sit
-     * either side of the stylized collab mark (an outlined 'X' with a
-     * small filled x in its hollow center) over a full-width underline,
-     * with the firmware version at the bottom left and the zeronull.io
-     * branding at the bottom right.
+     * Draw the static branding banner, mirroring the docs logo
+     * (docs/index.html banner): "CYBORGTOP" and "OSSM" sit either side
+     * of a plain thin X - cap-height sized and resting on the title
+     * baseline, just like the docs' baseline-aligned 0.72em SVG cross -
+     * over a full-width underline, with the firmware version at the
+     * bottom left and the zeronull.io branding at the bottom right.
      *
      * Fully static - no animation, wipes or typewriter effects - so it
      * is drawn once and simply held on screen. Kept as a standalone
      * helper so any state that wants the branding (splash, homing, ...)
-     * can reuse it. Everything is procedural (lines and a pixel-map
-     * mark), so it adds no bitmap assets and no fonts beyond the ones
-     * already linked in.
+     * can reuse it. Everything is procedural (lines only), so it adds
+     * no bitmap assets and no fonts beyond the ones already linked in.
      */
     void drawSplashBanner(u8g2_t* u8g2, const char* version, const char* centerText) {
         using namespace Splash;
@@ -243,27 +248,34 @@ namespace ui {
         clearPage(u8g2, true, true);
         u8g2_SetMaxClipWindow(u8g2);
 
-        // --- title: two words around the stylized collab mark ---
+        // --- title: two words around the plain collab X ---
         u8g2_SetFont(u8g2, Font::bold);
         int titleAscent = u8g2_GetAscent(u8g2);
+        // Cap-height sized mark (docs: 0.72em), derived from the title
+        // font so it tracks any future font change. ascent_A is the
+        // capital 'A' height (u8g2_GetFontCapitalAHeight is not exported
+        // in u8g2.h, but font_info is public, like u8g2_GetMaxCharHeight).
+        int markSize = u8g2->font_info.ascent_A;
         int leftW = u8g2_GetUTF8Width(u8g2, strings::splashTitleLeft);
         int rightW = u8g2_GetUTF8Width(u8g2, strings::splashTitleRight);
-        int titleW = leftW + X_GAP + X_MARK_SIZE + X_GAP + rightW;
+        int titleW = leftW + X_GAP + markSize + X_GAP + rightW;
         int titleX = (SCREEN_WIDTH - titleW) / 2;
         if (titleX < 0) titleX = 0;
         int titleBaseline = TITLE_TOP + titleAscent;
-        int titleBottom = titleBaseline + 2;
 
         int markX = titleX + leftW + X_GAP;
-        int markY = titleBaseline - X_MARK_TOP;
+        // Baseline-aligned (docs: vertical-align: baseline): the mark's
+        // bottom row matches the letters' bottom row, its top reaches
+        // the cap height - no overshoot.
+        int markY = titleBaseline - markSize;
 
         u8g2_DrawUTF8(u8g2, titleX, titleBaseline, strings::splashTitleLeft);
-        u8g2_DrawUTF8(u8g2, markX + X_MARK_SIZE + X_GAP, titleBaseline,
+        u8g2_DrawUTF8(u8g2, markX + markSize + X_GAP, titleBaseline,
                       strings::splashTitleRight);
-        drawCollabMark(u8g2, markX, markY);
+        drawCollabMark(u8g2, markX, markY, markSize);
 
         // --- static underline spanning the full title ---
-        u8g2_DrawHLine(u8g2, titleX, titleBottom + 2, titleW);
+        u8g2_DrawHLine(u8g2, titleX, titleBaseline + 4, titleW);
 
         // --- version bottom left, zeronull.io bottom right, both static ---
         u8g2_SetFont(u8g2, Font::header);
@@ -476,7 +488,8 @@ namespace ui {
 
         switch (data.wifi) {
             case WifiStatus::DISCONNECTED:
-                u8g2_DrawGlyph(u8g2, WIFI_ICON_X, ICON_Y, IconGlyph::WIFI_OFF);
+                // No icon while WiFi is disconnected: clearIcons above
+                // already blanked the area, so just leave it empty.
                 break;
             case WifiStatus::CONNECTING:
                 u8g2_DrawGlyph(u8g2, WIFI_ICON_X, ICON_Y,
@@ -503,6 +516,9 @@ namespace ui {
         constexpr int BLE_Y = ICON_Y - 1;
         constexpr int BLE_SUB_Y = ICON_Y - 1;
 
+        // When BLE is disabled the caller hides the icon entirely (see
+        // drawBleIcon in HeaderBar.cpp); the circle below is only the
+        // enabled-but-not-connected indicator.
         switch (data.ble) {
             case BleStatus::CONNECTED:
                 u8g2_DrawGlyph(u8g2, BLE_ICON_X, BLE_Y,
