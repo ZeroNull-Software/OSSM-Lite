@@ -100,6 +100,13 @@ namespace ui {
             "Long press to reset WiFi";
 
         // ============================================================
+        // Bluetooth pages / menu items
+        // ============================================================
+        static const char bluetoothInfo[] PROGMEM = "Bluetooth Info";
+        static const char disableBluetooth[] PROGMEM = "Disable Bluetooth";
+        static const char enableBluetooth[] PROGMEM = "Enable Bluetooth";
+
+        // ============================================================
         // Stroke Engine pattern names
         // ============================================================
         static const char patternName0[] PROGMEM = "Simple Stroke";

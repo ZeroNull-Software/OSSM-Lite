@@ -61,6 +61,7 @@ namespace UserConfig {
         String deviceName = generateRandomDeviceName();
         userConfig.putString("DeviceName", deviceName);
         ESP_LOGI(tag, "Generated default device name: %s", deviceName.c_str());
+        userConfig.putBool("BLEEnabled", defaults::bluetoothEnabled);
         userConfig.putBool("Direction", defaults::direction);
         userConfig.putBool("ReHome", defaults::reHome);
         userConfig.putInt("HomingType", defaults::homingType);
@@ -162,6 +163,16 @@ namespace UserConfig {
         userConfig.putString("DeviceName", value);
         userConfig.end();
         ESP_LOGI(tag, "Rename write: %s", value.c_str());
+        ESP.restart();
+    }
+
+    bool getBluetoothEnabled() {
+        return readNVSBool("BLEEnabled", defaults::bluetoothEnabled);
+    }
+    void setBluetoothEnabled(bool value) {
+        writeNVSBool("BLEEnabled", value);
+        // BLE is brought up once at boot (see comms.cpp), so a restart is
+        // needed for the new flag to take effect (same as setDeviceName).
         ESP.restart();
     }
 

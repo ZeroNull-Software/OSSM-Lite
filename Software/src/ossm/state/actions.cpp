@@ -4,6 +4,7 @@
 #include "ossm/calibration/calibration.h"
 #include "ossm/homing/homing.h"
 #include "ossm/menu/menu.h"
+#include "ossm/pages/bluetooth_info.h"
 #include "ossm/pages/error.h"
 #include "ossm/pages/hello.h"
 #include "ossm/pages/preflight.h"
@@ -151,6 +152,14 @@ void ossmEmergencyStop() {
 void ossmDrawWiFi() { pages::drawWiFi(); }
 
 void ossmDrawWiFiInfo() { pages::drawWiFiInfo(); }
+
+void ossmDrawBluetoothInfo() { pages::drawBluetoothInfo(); }
+
+void ossmToggleBluetooth() {
+    // setBluetoothEnabled persists the flag and restarts the device so
+    // the BLE stack is brought up (or skipped) with the new setting.
+    UserConfig::setBluetoothEnabled(!UserConfig::getBluetoothEnabled());
+}
 
 void ossmDrawError() { pages::drawError(); }
 

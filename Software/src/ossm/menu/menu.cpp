@@ -8,6 +8,7 @@
 #include "services/display.h"
 #include "services/encoder.h"
 #include "services/tasks.h"
+#include "services/UserConfig.h"
 #include "ui.h"
 
 namespace sml = boost::sml;
@@ -18,19 +19,25 @@ namespace menu {
     // Resolve the visible item list, the matching Menu enum values and the
     // item count for the active menu. The Settings list is dynamic: WiFi Info /
     // Disconnect WiFi are only offered while connected, WiFi Setup only while
-    // disconnected; Reboot is always present.
+    // disconnected; Bluetooth Info is always present, followed by Disable or
+    // Enable Bluetooth depending on the persisted BLE flag; Reboot is always
+    // present.
     static void getMenuList(bool settingsMenu, wl_status_t wifiState,
-                            const char* const*& items, const Menu*& options,
-                            int& numOptions) {
+                            bool bleEnabled, const char* const*& items,
+                            const Menu*& options, int& numOptions) {
         if (settingsMenu) {
             if (wifiState == WL_CONNECTED) {
-                items = settingsMenuStringsConnected;
-                options = settingsMenuOptionsConnected;
-                numOptions = 3;
+                items = bleEnabled ? settingsMenuStringsConnectedBleOn
+                                   : settingsMenuStringsConnectedBleOff;
+                options = bleEnabled ? settingsMenuOptionsConnectedBleOn
+                                     : settingsMenuOptionsConnectedBleOff;
+                numOptions = 5;
             } else {
-                items = settingsMenuStringsDisconnected;
-                options = settingsMenuOptionsDisconnected;
-                numOptions = 2;
+                items = bleEnabled ? settingsMenuStringsDisconnectedBleOn
+                                   : settingsMenuStringsDisconnectedBleOff;
+                options = bleEnabled ? settingsMenuOptionsDisconnectedBleOn
+                                     : settingsMenuOptionsDisconnectedBleOff;
+                numOptions = 4;
             }
         } else {
             items = rootMenuStrings;
@@ -45,6 +52,9 @@ namespace menu {
         int lastRow = -1;  // forces the first selection sync
         wl_status_t wifiState = WL_IDLE_STATUS;
         int lastMenu = -1;  // forces the first selection sync
+        // The BLE flag only changes through setBluetoothEnabled(), which
+        // reboots the device, so reading it once per menu session is enough.
+        const bool bleEnabled = UserConfig::getBluetoothEnabled();
 
         encoder.setAcceleration(0);
 
@@ -67,8 +77,8 @@ namespace menu {
             const char* const* items = nullptr;
             const Menu* options = nullptr;
             int numOptions = 0;
-            getMenuList(currentMenu == 1, newWifiState, items, options,
-                        numOptions);
+            getMenuList(currentMenu == 1, newWifiState, bleEnabled, items,
+                        options, numOptions);
 
             // Keep the encoder range in sync with the visible list.
             // Enable circle wrap so the encoder wraps around at boundaries.

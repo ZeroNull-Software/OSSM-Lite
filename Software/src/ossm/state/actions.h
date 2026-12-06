@@ -25,6 +25,8 @@ void ossmStartStrokeEngine();
 void ossmEmergencyStop();
 void ossmDrawWiFi();
 void ossmDrawWiFiInfo();
+void ossmDrawBluetoothInfo();
+void ossmToggleBluetooth();
 void ossmDrawError();
 void ossmSetHomed();
 void ossmSetFirstHomed();
@@ -93,6 +95,12 @@ namespace actions {
     constexpr auto drawWiFi = []() { ossmDrawWiFi(); };
 
     constexpr auto drawWiFiInfo = []() { ossmDrawWiFiInfo(); };
+
+    constexpr auto drawBluetoothInfo = []() { ossmDrawBluetoothInfo(); };
+
+    // Persists the inverted BLE flag and reboots (the setter never
+    // returns), so the "restart" target state is only a formality.
+    constexpr auto toggleBluetooth = []() { ossmToggleBluetooth(); };
 
     constexpr auto stopWifiPortal = []() {};
 

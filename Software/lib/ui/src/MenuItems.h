@@ -13,6 +13,8 @@
  *     [WiFi Info] (when connected)
  *     [Disconnect WiFi] (when connected)
  *     [WiFi Setup] (when not connected)
+ *     [Bluetooth Info]
+ *     [Disable Bluetooth] (when BLE enabled) / [Enable Bluetooth] (when disabled)
  *     [Reboot]
  */
 enum Menu {
@@ -28,6 +30,10 @@ enum Menu {
     WiFiInfo,
     DisconnectWiFi,
     WiFiSetup,
+    BluetoothInfo,
+    // One toggle item: labelled "Disable Bluetooth" when BLE is enabled
+    // and "Enable Bluetooth" when disabled (see the settings arrays).
+    ToggleBluetooth,
     Reboot,
 
     NUM_OPTIONS
@@ -50,15 +56,37 @@ static const char* modeMenuStrings[3] = {
 };
 
 // Settings submenu items (WiFi Setup shown when disconnected,
-// WiFi Info/Disconnect shown when connected; Reboot always present)
-static const char* settingsMenuStringsDisconnected[2] = {
+// WiFi Info/Disconnect shown when connected; Bluetooth Info always present;
+// Disable/Enable Bluetooth depends on the persisted BLE flag; Reboot always
+// present). The BLE flag only changes via a reboot, so the lists are static
+// per boot.
+static const char* settingsMenuStringsDisconnectedBleOn[4] = {
     ui::strings::wifiSetup,
+    ui::strings::bluetoothInfo,
+    ui::strings::disableBluetooth,
     ui::strings::reboot,
 };
 
-static const char* settingsMenuStringsConnected[3] = {
+static const char* settingsMenuStringsDisconnectedBleOff[4] = {
+    ui::strings::wifiSetup,
+    ui::strings::bluetoothInfo,
+    ui::strings::enableBluetooth,
+    ui::strings::reboot,
+};
+
+static const char* settingsMenuStringsConnectedBleOn[5] = {
     ui::strings::wifiInfo,
     ui::strings::disconnectWiFi,
+    ui::strings::bluetoothInfo,
+    ui::strings::disableBluetooth,
+    ui::strings::reboot,
+};
+
+static const char* settingsMenuStringsConnectedBleOff[5] = {
+    ui::strings::wifiInfo,
+    ui::strings::disconnectWiFi,
+    ui::strings::bluetoothInfo,
+    ui::strings::enableBluetooth,
     ui::strings::reboot,
 };
 
@@ -69,11 +97,20 @@ static const Menu rootMenuOptions[4] = {Menu::StrokeEngine, Menu::Streaming,
                                         Menu::AdvancedPenetration,
                                         Menu::Settings};
 
-static const Menu settingsMenuOptionsConnected[3] = {Menu::WiFiInfo,
-                                                     Menu::DisconnectWiFi,
-                                                     Menu::Reboot};
+static const Menu settingsMenuOptionsConnectedBleOn[5] = {
+    Menu::WiFiInfo, Menu::DisconnectWiFi, Menu::BluetoothInfo,
+    Menu::ToggleBluetooth, Menu::Reboot};
 
-static const Menu settingsMenuOptionsDisconnected[2] = {Menu::WiFiSetup,
-                                                        Menu::Reboot};
+static const Menu settingsMenuOptionsConnectedBleOff[5] = {
+    Menu::WiFiInfo, Menu::DisconnectWiFi, Menu::BluetoothInfo,
+    Menu::ToggleBluetooth, Menu::Reboot};
+
+static const Menu settingsMenuOptionsDisconnectedBleOn[4] = {
+    Menu::WiFiSetup, Menu::BluetoothInfo, Menu::ToggleBluetooth,
+    Menu::Reboot};
+
+static const Menu settingsMenuOptionsDisconnectedBleOff[4] = {
+    Menu::WiFiSetup, Menu::BluetoothInfo, Menu::ToggleBluetooth,
+    Menu::Reboot};
 
 #endif  // UI_MENU_ITEMS_H

@@ -18,6 +18,7 @@ namespace UserConfig {
         // Fallback only: the persisted default is a randomly generated
         // OSSM-XXXXXXX name (see writeDefaultConfig in UserConfig.cpp).
         constexpr const char* deviceName = "OSSM";
+        constexpr bool bluetoothEnabled = true;
         constexpr bool direction = false;
         constexpr bool reHome = false;
         constexpr int homingType = SingleSided;
@@ -48,6 +49,9 @@ namespace UserConfig {
 
     std::string getDeviceName();
     void setDeviceName(String value);
+
+    bool getBluetoothEnabled();
+    void setBluetoothEnabled(bool value);
 
     bool getDirection();
     void setDirection(bool value);

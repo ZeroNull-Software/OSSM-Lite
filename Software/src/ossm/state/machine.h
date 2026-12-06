@@ -75,6 +75,11 @@ struct OSSMStateMachine {
             "menu.settings"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
             "menu.settings"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
             "menu.settings"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.settings"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::BluetoothInfo))] = "bluetoothInfo"_s,
+            // Toggling BLE persists the inverted flag and reboots inside the
+            // action; "restart" is only a formality (same as factoryReset).
+            // The item is labelled Disable/Enable Bluetooth per the flag.
+            "menu.settings"_s + buttonPress[(isOption(Menu::ToggleBluetooth))] / toggleBluetooth = "restart"_s,
             "menu.settings"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
             "menu.settings"_s + doubleBoardPress / reverseRail = "menu.settings"_s,
             // Long press inside Settings goes back to the root menu.
@@ -158,6 +163,11 @@ struct OSSMStateMachine {
             "wifiInfo.idle"_s + buttonPress = "menu"_s,
             "wifiInfo.idle"_s + longPress = "menu"_s,
             "wifiInfo.idle"_s + returnToMenu = "menu"_s,
+
+            "bluetoothInfo"_s / drawBluetoothInfo = "bluetoothInfo.idle"_s,
+            "bluetoothInfo.idle"_s + buttonPress = "menu"_s,
+            "bluetoothInfo.idle"_s + longPress = "menu"_s,
+            "bluetoothInfo.idle"_s + returnToMenu = "menu"_s,
 
             "error"_s / drawError = "error.idle"_s,
             "error.idle"_s + buttonPress / restart = X,
