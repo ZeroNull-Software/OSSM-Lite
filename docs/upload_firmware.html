@@ -592,18 +592,21 @@
         if (!firmwareVersion) {
           throw new Error("could not determine the firmware version — reload the page and try again");
         }
-        // Download the bins straight from GitHub at the release tag (tag == version).
-        // The tag pins the exact release build: immutable URLs, no caching issues,
-        // and raw.githubusercontent.com allows cross-origin reads (release asset
-        // URLs on github.com do NOT, so they can't be fetched from the browser).
-        const base = `https://raw.githubusercontent.com/ZeroNull-Software/OSSM-Lite/${encodeURIComponent(firmwareVersion)}/docs/`;
+        // The GitHub Release assets are the single source of truth for the bins
+        // (they are no longer committed to docs/). github.com asset URLs send no
+        // CORS headers, so a small Pages Function proxies them same-origin at
+        // /release-bin/<version>/<file>, cached immutably per version.
+        // boot_app0.bin is a static platform file shipped with the site itself.
         setStatus("confirmStatus", `Downloading firmware v${firmwareVersion} from GitHub…`);
         const parts = manifest.builds[0].parts;
         firmwareParts = [];
         for (const part of parts) {
           const file = part.path.split("/").pop();
           const sizeCell = addRow(file, part.offset);
-          const resp = await fetch(base + file, { cache: "no-cache" });
+          const url = file === "boot_app0.bin"
+            ? file
+            : `release-bin/${encodeURIComponent(firmwareVersion)}/${file}`;
+          const resp = await fetch(url, { cache: "no-cache" });
           if (!resp.ok) throw new Error(`could not download ${file} (HTTP ${resp.status})`);
           const buf = await resp.arrayBuffer();
           firmwareParts.push({ file, address: part.offset, data: toBinaryString(buf), size: buf.byteLength });

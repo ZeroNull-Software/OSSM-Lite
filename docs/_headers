@@ -1,16 +1,8 @@
 # Cloudflare Pages custom headers.
-# Firmware binaries and their metadata must always be revalidated so the
-# flasher never writes a stale cached build (Pages' default asset TTL is
-# several hours). no-cache = store, but revalidate with ETag on every use.
-
-/firmware.bin
-  Cache-Control: no-cache
-
-/partitions.bin
-  Cache-Control: no-cache
-
-/bootloader.bin
-  Cache-Control: no-cache
+# Firmware bins are served by the /release-bin/ Pages Function (immutable
+# per version). The static boot_app0.bin and the metadata JSONs must always
+# be revalidated so the flasher never uses stale data (Pages' default asset
+# TTL is several hours). no-cache = store, but revalidate with ETag on every use.
 
 /boot_app0.bin
   Cache-Control: no-cache
@@ -21,5 +13,5 @@
 /build-info.json
   Cache-Control: no-cache
 
-/release_notes.json
+/releases.json
   Cache-Control: no-cache

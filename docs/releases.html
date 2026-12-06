@@ -98,7 +98,7 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
-    let releases = []; // newest first, as stored in release_notes.json
+    let releases = []; // newest first, as stored in releases.json
 
     // --- Minimal, safe markdown rendering for PR descriptions ---------------
     // Everything is HTML-escaped first; only a small subset of markdown is
@@ -240,7 +240,7 @@
     $("toSelect").addEventListener("change", () => { fillFrom($("toSelect").value); render(); });
     $("fromSelect").addEventListener("change", render);
 
-    fetch("release_notes.json", { cache: "no-cache" })
+    fetch("releases.json", { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no release notes"))))
       .then((data) => {
         releases = (data && data.releases) || [];
