@@ -13,6 +13,39 @@ void initWM() {
     WiFi.setAutoReconnect(false);
     esp_wifi_set_ps(WIFI_PS_MAX_MODEM);
 
+    // The captive portal is for WiFi setup only: no OTA firmware update UI
+    // (the firmware ships a single factory app, see min_spiffs.csv).
+    wm.setShowInfoUpdate(false);
+    const char* portalMenu[] = {"wifi", "info", "exit"};
+    wm.setMenu(portalMenu, 3);
+
+    // WiFiManager hard-wires its splash/menu page and OTA upload routes
+    // (the /update page and the /u upload endpoint) into its portal server.
+    // This callback runs right after the server is created but before those
+    // routes are registered, and WebServer dispatches to the first matching
+    // handler, so registering replacements here shadows them entirely.
+    wm.setWebServerCallback([]() {
+        // Skip the splash/menu page: go straight to the "connect to network"
+        // page. The absolute URL also covers OS captive-portal probes, which
+        // arrive with their own Host header (e.g. captive.apple.com) and
+        // would otherwise never reach the device IP.
+        wm.server->on("/", HTTP_ANY, []() {
+            wm.server->sendHeader(
+                "Location", "http://" + WiFi.softAPIP().toString() + "/wifi",
+                true);
+            // Empty body means no Content-Length, so close the socket
+            // ourselves (same pattern as WiFiManager's captivePortal()).
+            wm.server->send(302, "text/plain", "");
+            wm.server->client().stop();
+        });
+        wm.server->on("/update", HTTP_ANY, []() {
+            wm.server->send(404, "text/plain", "Not found");
+        });
+        wm.server->on("/u", HTTP_ANY, []() {
+            wm.server->send(404, "text/plain", "Not found");
+        });
+    });
+
     wm.setSaveConfigCallback([]() {
         ESP_LOGI("WM", "WiFi credentials saved to NVS");
     });

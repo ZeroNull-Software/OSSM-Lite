@@ -93,7 +93,6 @@ jobs:
             Software/.pio/build/production/firmware.bin
             Software/.pio/build/production/partitions.bin
             Software/.pio/build/production/bootloader.bin
-            Software/.pio/build/production/boot_app0.bin
           if-no-files-found: warn
           retention-days: 7
 
@@ -177,7 +176,7 @@ jobs:
                 for (const a of r.assets) assets[a.name] = a.browser_download_url;
               } else {
                 // Pending release: assets not uploaded yet, but URLs are predictable.
-                for (const n of ['firmware.bin', 'partitions.bin', 'bootloader.bin', 'boot_app0.bin']) {
+                for (const n of ['firmware.bin', 'partitions.bin', 'bootloader.bin']) {
                   assets[n] = `${{ github.server_url }}/${{ github.repository }}/releases/download/${r.tag_name}/${n}`;
                 }
               }
@@ -229,7 +228,7 @@ jobs:
               prerelease: false
             });
 
-            const assets = ['firmware.bin', 'partitions.bin', 'bootloader.bin', 'boot_app0.bin']
+            const assets = ['firmware.bin', 'partitions.bin', 'bootloader.bin']
               .filter(a => require('fs').existsSync(`./firmware/${a}`));
             for (const asset of assets) {
               await github.rest.repos.uploadReleaseAsset({
