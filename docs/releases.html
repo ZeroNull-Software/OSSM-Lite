@@ -54,6 +54,7 @@
     .prbody pre { font-size: 0.85rem; overflow-x: auto; }
     .prbody h3, .prbody h4, .prbody h5, .prbody h6 { font-size: 1rem; margin: 0.8rem 0 0.3rem; }
     p.empty { color: var(--text-light, #555); font-size: 0.95rem; }
+    p.downloads { font-size: 0.85rem; margin: 0.4rem 0 0; color: var(--text-light, #555); }
   </style>
 </head>
 
@@ -216,6 +217,10 @@
         let html = '<div class="release-head"><h2>v' + esc(r.version) + '</h2>' +
           '<span class="date">' + esc(date) + '</span>' +
           '<a class="ghlink" href="' + esc(r.url) + '" target="_blank" rel="noopener">GitHub release ↗</a></div>';
+        if (r.assets && Object.keys(r.assets).length) {
+          html += '<p class="downloads">Download: ' + Object.entries(r.assets)
+            .map(([n, u]) => '<a href="' + esc(u) + '">' + esc(n) + '</a>').join(' · ') + '</p>';
+        }
         if (r.prs && r.prs.length) {
           for (const p of r.prs) {
             html += '<article class="pr"><h3><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' +

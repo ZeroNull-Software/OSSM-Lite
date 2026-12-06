@@ -93,6 +93,8 @@ jobs:
             Software/.pio/build/production/firmware.bin
             Software/.pio/build/production/partitions.bin
             Software/.pio/build/production/bootloader.bin
+            Software/.pio/build/production/boot_app0.bin
+          if-no-files-found: warn
           retention-days: 7
 
   deploy:
@@ -115,6 +117,8 @@ jobs:
           cp ./firmware/firmware.bin docs/firmware.bin
           cp ./firmware/partitions.bin docs/partitions.bin
           cp ./firmware/bootloader.bin docs/bootloader.bin
+          # boot_app0.bin is a static platform file; refresh if the build produced it
+          if [ -f ./firmware/boot_app0.bin ]; then cp ./firmware/boot_app0.bin docs/boot_app0.bin; fi
 
       - name: Write build info for the site footer
         run: |
@@ -174,7 +178,19 @@ jobs:
                   merged: p.merged_at,
                   body: p.body || ''
                 }));
-              return { version: r.tag_name, date: r.created_at, url: r.html_url, prs };
+              // Direct download links: raw@tag (CORS-enabled, used by the web
+              // flasher) and the release assets (for manual downloads/esptool).
+              const raw = `https://raw.githubusercontent.com/${owner}/${repo}/${r.tag_name}/docs/`;
+              const assets = {};
+              if (r.assets && r.assets.length) {
+                for (const a of r.assets) assets[a.name] = a.browser_download_url;
+              } else {
+                // Pending release: assets not uploaded yet, but URLs are predictable.
+                for (const n of ['firmware.bin', 'partitions.bin', 'bootloader.bin', 'boot_app0.bin']) {
+                  assets[n] = `${{ github.server_url }}/${{ github.repository }}/releases/download/${r.tag_name}/${n}`;
+                }
+              }
+              return { version: r.tag_name, date: r.created_at, url: r.html_url, raw, assets, prs };
             });
 
             releases.reverse(); // newest first
@@ -222,7 +238,8 @@ jobs:
               prerelease: false
             });
 
-            const assets = ['firmware.bin', 'partitions.bin', 'bootloader.bin'];
+            const assets = ['firmware.bin', 'partitions.bin', 'bootloader.bin', 'boot_app0.bin']
+              .filter(a => require('fs').existsSync(`./firmware/${a}`));
             for (const asset of assets) {
               await github.rest.repos.uploadReleaseAsset({
                 owner: context.repo.owner,

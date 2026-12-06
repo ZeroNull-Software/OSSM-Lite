@@ -184,8 +184,8 @@
     <section id="screen-confirm" hidden>
       <h2>3. Confirm the installation</h2>
       <p>
-        The following firmware files will be downloaded from this site and written to the board
-        (<span id="confirmChip">device</span>):
+        The following firmware files will be downloaded from the official GitHub release and
+        written to the board (<span id="confirmChip">device</span>):
       </p>
       <table class="parts">
         <thead>
@@ -589,17 +589,21 @@
       try {
         setStatus("confirmStatus", "Downloading firmware files…");
         const manifest = await (await fetch("./manifest.json", { cache: "no-cache" })).json();
+        if (!firmwareVersion) {
+          throw new Error("could not determine the firmware version — reload the page and try again");
+        }
+        // Download the bins straight from GitHub at the release tag (tag == version).
+        // The tag pins the exact release build: immutable URLs, no caching issues,
+        // and raw.githubusercontent.com allows cross-origin reads (release asset
+        // URLs on github.com do NOT, so they can't be fetched from the browser).
+        const base = `https://raw.githubusercontent.com/ZeroNull-Software/OSSM-Lite/${encodeURIComponent(firmwareVersion)}/docs/`;
+        setStatus("confirmStatus", `Downloading firmware v${firmwareVersion} from GitHub…`);
         const parts = manifest.builds[0].parts;
         firmwareParts = [];
         for (const part of parts) {
           const file = part.path.split("/").pop();
           const sizeCell = addRow(file, part.offset);
-          // Cache-bust per firmware version: Pages serves assets with a 4-hour
-          // browser TTL, so a plain fetch(file) can flash a stale cached bin.
-          // The ?v= query gives each release a fresh cache key, and no-cache
-          // forces revalidation even within the same version.
-          const url = firmwareVersion ? `${file}?v=${encodeURIComponent(firmwareVersion)}` : file;
-          const resp = await fetch(url, { cache: "no-cache" }); // same-origin: bins live next to this page
+          const resp = await fetch(base + file, { cache: "no-cache" });
           if (!resp.ok) throw new Error(`could not download ${file} (HTTP ${resp.status})`);
           const buf = await resp.arrayBuffer();
           firmwareParts.push({ file, address: part.offset, data: toBinaryString(buf), size: buf.byteLength });
@@ -688,7 +692,7 @@
     // --- Firmware version notice ----------------------------------------------
     // Show which version this site serves, linking to its notes on the
     // releases page. Stays hidden if build-info.json isn't present yet.
-    // The version is also used to cache-bust the firmware downloads below.
+    // The version also selects the GitHub release tag the bins are downloaded from.
     let firmwareVersion = null;
     fetch("build-info.json", { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no build info"))))
