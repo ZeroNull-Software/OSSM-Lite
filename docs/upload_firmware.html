@@ -80,6 +80,7 @@
       <li><a href="step_by_step.html">Start Here</a></li>
       <li><a href="upload_firmware.html" aria-current="page">Flash Firmware</a></li>
       <li><a href="setup.html">Setup Tool</a></li>
+      <li><a href="releases.html">Releases</a></li>
     </ul>
   </nav>
 
@@ -113,6 +114,10 @@
     <!-- ============ Screen 1: intro / prepare ============ -->
     <section id="screen-intro" hidden>
       <h2>1. Prepare the board</h2>
+      <p id="flashVersion" hidden>
+        This page will flash <strong id="flashVersionText"></strong> —
+        <a id="flashVersionLink" href="releases.html">see the release notes</a>.
+      </p>
       <p>Before we start, get the hardware ready:</p>
       <ol class="instructions">
         <li>
@@ -674,6 +679,19 @@
         $("progressActions").hidden = false;
       }
     }
+
+    // --- Firmware version notice ----------------------------------------------
+    // Show which version this site serves, linking to its notes on the
+    // releases page. Stays hidden if build-info.json isn't present yet.
+    fetch("build-info.json", { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no build info"))))
+      .then((info) => {
+        if (!info.version) return;
+        $("flashVersionText").textContent = `firmware v${info.version}`;
+        $("flashVersionLink").href = `releases.html?to=${encodeURIComponent(info.version)}`;
+        $("flashVersion").hidden = false;
+      })
+      .catch(() => {});
 
     // --- Wiring ---------------------------------------------------------------
     $("introNextButton").addEventListener("click", () => showScreen("screen-connect"));
