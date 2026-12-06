@@ -27,6 +27,8 @@ void ossmDrawWiFi();
 void ossmDrawWiFiInfo();
 void ossmDrawBluetoothInfo();
 void ossmToggleBluetooth();
+void ossmDrawApiKey();
+void ossmRotateApiKey();
 void ossmDrawError();
 void ossmSetHomed();
 void ossmSetFirstHomed();
@@ -101,6 +103,14 @@ namespace actions {
     // Persists the inverted BLE flag and reboots (the setter never
     // returns), so the "restart" target state is only a formality.
     constexpr auto toggleBluetooth = []() { ossmToggleBluetooth(); };
+
+    constexpr auto drawApiKey = []() { ossmDrawApiKey(); };
+
+    // Double click on the API key page: generates a new HTTP API key and
+    // persists it in NVS; the machine then re-enters the apiKey state so
+    // the page redraws with the new key. Runs on the small buttonTask
+    // stack, so the key generator must stay stack-light (no std::mt19937).
+    constexpr auto rotateKey = []() { ossmRotateApiKey(); };
 
     constexpr auto stopWifiPortal = []() {};
 

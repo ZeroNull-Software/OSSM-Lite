@@ -4,6 +4,7 @@
 #include "ossm/calibration/calibration.h"
 #include "ossm/homing/homing.h"
 #include "ossm/menu/menu.h"
+#include "ossm/pages/api_key.h"
 #include "ossm/pages/bluetooth_info.h"
 #include "ossm/pages/error.h"
 #include "ossm/pages/hello.h"
@@ -17,6 +18,7 @@
 #include "ossm/streaming/streaming.h"
 #include "ossm/stroke_engine/stroke_engine.h"
 #include "services/encoder.h"
+#include "services/http_server.h"
 #include "services/UserConfig.h"
 #include "services/stepper.h"
 #include "services/wm.h"
@@ -160,6 +162,10 @@ void ossmToggleBluetooth() {
     // the BLE stack is brought up (or skipped) with the new setting.
     UserConfig::setBluetoothEnabled(!UserConfig::getBluetoothEnabled());
 }
+
+void ossmDrawApiKey() { pages::drawApiKey(); }
+
+void ossmRotateApiKey() { rotateApiKey(); }
 
 void ossmDrawError() { pages::drawError(); }
 

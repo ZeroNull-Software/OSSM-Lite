@@ -31,13 +31,13 @@ namespace menu {
                                    : settingsMenuStringsConnectedBleOff;
                 options = bleEnabled ? settingsMenuOptionsConnectedBleOn
                                      : settingsMenuOptionsConnectedBleOff;
-                numOptions = 5;
+                numOptions = 6;
             } else {
                 items = bleEnabled ? settingsMenuStringsDisconnectedBleOn
                                    : settingsMenuStringsDisconnectedBleOff;
                 options = bleEnabled ? settingsMenuOptionsDisconnectedBleOn
                                      : settingsMenuOptionsDisconnectedBleOff;
-                numOptions = 4;
+                numOptions = 5;
             }
         } else {
             items = rootMenuStrings;

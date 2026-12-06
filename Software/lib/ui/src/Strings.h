@@ -110,6 +110,14 @@ namespace ui {
         static const char enableBluetooth[] PROGMEM = "Enable Bluetooth";
 
         // ============================================================
+        // HTTP API key page
+        // ============================================================
+        static const char apiKey[] PROGMEM = "API Key";
+        static const char apiKeyHint[] PROGMEM =
+            "Click: back  Double: new key";
+        static const char apiKeyMissing[] PROGMEM = "No key stored";
+
+        // ============================================================
         // Stroke Engine pattern names
         // ============================================================
         static const char patternName0[] PROGMEM = "Simple Stroke";
