@@ -1,5 +1,5 @@
 # ZeroNull CyborgTop Firmware
-This is a fork of the very excellent [OSSM Lite formware](https://fray-d.github.io/OSSM-Lite/) specifically for CyborgTop machines. This firmware supports the 'classic' CyborgTop models and, whilst it'll work with the CyborgTop 360, there's no rotation support (yet!).
+This is a fork of the very excellent [OSSM Lite firmware](https://fray-d.github.io/OSSM-Lite/) specifically for CyborgTop machines. This firmware supports the 'classic' CyborgTop models and, whilst it'll work with the CyborgTop 360, there's no rotation support (yet!).
 
 ## What's new?
 This firmware adds a few tweaks on top of the OSSM Lite firmware:
