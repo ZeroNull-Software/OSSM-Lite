@@ -93,6 +93,8 @@ jobs:
             Software/.pio/build/production/firmware.bin
             Software/.pio/build/production/partitions.bin
             Software/.pio/build/production/bootloader.bin
+            Software/.pio/build/production/boot_app0.bin
+          if-no-files-found: warn
           retention-days: 7
 
   deploy:
@@ -110,24 +112,18 @@ jobs:
           name: firmware-bin
           path: ./firmware
 
-      - name: Copy firmware into docs/
-        run: |
-          cp ./firmware/firmware.bin docs/firmware.bin
-          cp ./firmware/partitions.bin docs/partitions.bin
-          cp ./firmware/bootloader.bin docs/bootloader.bin
-
       - name: Write build info for the site footer
         run: |
           printf '{\n  "version": "%s",\n  "commit": "%s"\n}\n' \
             "${{ needs.version.outputs.version }}" "${{ github.sha }}" > docs/build-info.json
           cat docs/build-info.json
 
-      - name: Generate release notes (docs/release_notes.json)
+      - name: Generate release notes (docs/releases.json)
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            // Rebuild release_notes.json from scratch on every release:
+            // Rebuild releases.json from scratch on every release:
             // one entry per GitHub Release (oldest -> newest), each listing
             // the PRs merged into main from feat/* or fix/* branches within
             // that release's window (previous release date -> this one).
@@ -174,19 +170,30 @@ jobs:
                   merged: p.merged_at,
                   body: p.body || ''
                 }));
-              return { version: r.tag_name, date: r.created_at, url: r.html_url, prs };
+              // Direct download links for the release assets. The web flasher
+              // fetches these via the same-origin /release-bin/ Pages Function.
+              const assets = {};
+              if (r.assets && r.assets.length) {
+                for (const a of r.assets) assets[a.name] = a.browser_download_url;
+              } else {
+                // Pending release: assets not uploaded yet, but URLs are predictable.
+                for (const n of ['firmware.bin', 'partitions.bin', 'bootloader.bin', 'boot_app0.bin']) {
+                  assets[n] = `${{ github.server_url }}/${{ github.repository }}/releases/download/${r.tag_name}/${n}`;
+                }
+              }
+              return { version: r.tag_name, date: r.created_at, url: r.html_url, assets, prs };
             });
 
             releases.reverse(); // newest first
-            fs.writeFileSync('docs/release_notes.json', JSON.stringify({ releases }, null, 2) + '\n');
+            fs.writeFileSync('docs/releases.json', JSON.stringify({ releases }, null, 2) + '\n');
             core.info(`Wrote release notes for ${releases.length} releases (${merged.length} feat/fix PRs total)`);
 
-      - name: Commit and push firmware to docs/
+      - name: Commit and push release metadata to docs/
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/firmware.bin docs/partitions.bin docs/bootloader.bin docs/build-info.json docs/release_notes.json
-          git commit -m "Update firmware binaries [skip ci]" || echo "No changes to commit"
+          git add docs/build-info.json docs/releases.json
+          git commit -m "Update release metadata [skip ci]" || echo "No changes to commit"
           git push
 
       - name: Create GitHub Release
@@ -222,7 +229,8 @@ jobs:
               prerelease: false
             });
 
-            const assets = ['firmware.bin', 'partitions.bin', 'bootloader.bin'];
+            const assets = ['firmware.bin', 'partitions.bin', 'bootloader.bin', 'boot_app0.bin']
+              .filter(a => require('fs').existsSync(`./firmware/${a}`));
             for (const asset of assets) {
               await github.rest.repos.uploadReleaseAsset({
                 owner: context.repo.owner,
