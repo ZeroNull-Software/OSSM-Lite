@@ -32,6 +32,14 @@ struct Home {};
 struct BleClick {};
 struct ReturnToMenu {};
 
+// Explicit mode-entry events for remote interfaces (BLE go:<mode>, HTTP
+// /start/<mode>). They act only in the root menu and carry no shared state,
+// so they cannot race the menu draw task's selection updates the way
+// simulating a ButtonPress via menuState.currentOption could.
+struct GoToStrokeEngine {};
+struct GoToStreaming {};
+struct GoToAdvancedPenetration {};
+
 // Definitions to make the table easier to read.
 static auto bleClick = sml::event<BleClick>;
 static auto buttonPress = sml::event<ButtonPress>;
@@ -42,4 +50,7 @@ static auto done = sml::event<Done>;
 static auto error = sml::event<Error>;
 static auto home = sml::event<Home>;
 static auto returnToMenu = sml::event<ReturnToMenu>;
+static auto goToStrokeEngine = sml::event<GoToStrokeEngine>;
+static auto goToStreaming = sml::event<GoToStreaming>;
+static auto goToAdvancedPenetration = sml::event<GoToAdvancedPenetration>;
 #endif  // OSSM_SOFTWARE_EVENTS_H

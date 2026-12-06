@@ -4,17 +4,13 @@
 #include "MenuItems.h"
 
 /**
- * Menu state - tracks current menu selection
+ * Menu state - tracks current menu selection.
+ *
+ * Which menu is visible (root vs Settings) is owned by the state machine
+ * ("menu.idle" vs "menu.settings"); only the highlighted option lives here.
  */
-enum MenuContext {
-    MenuContextRoot,
-    MenuContextMode,
-    MenuContextSettings
-};
-
 struct MenuState {
-    Menu currentOption = Menu::RootMode;
-    MenuContext context = MenuContextRoot;
+    Menu currentOption = Menu::StrokeEngine;
 };
 
 extern MenuState menuState;

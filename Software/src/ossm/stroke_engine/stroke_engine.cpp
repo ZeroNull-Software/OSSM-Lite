@@ -2,7 +2,7 @@
 
 #include "components/HeaderBar.h"
 #include "ossm/OSSM.h"
-#include "ossm/state/ble.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/calibration.h"
 #include "ossm/state/settings.h"
 #include "ossm/state/state.h"

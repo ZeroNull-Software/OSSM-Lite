@@ -70,7 +70,7 @@ void ossmCancelUserCalibration() {
 
 void ossmResetSettingsStrokeEngine() {
     settings.speed = 0;
-    settings.speedBLE = 0;
+    settings.speedRemote = 0;
     settings.minPosition = 0;
     settings.maxPosition = 20;
     settings.stroke = 20;
@@ -176,34 +176,6 @@ void ossmDisconnectWiFi() {
     wm.resetSettings();  // This clears the saved credentials
     WiFi.disconnect(true, true);  // true, true = save persistent, wipe flash
     ESP_LOGI("WiFi", "WiFi disconnected and credentials cleared");
-}
-
-void ossmEnterModeMenu() {
-    menuState.context = MenuContextMode;
-    menuState.currentOption = Menu::StrokeEngine;  // Default to first mode
-    ESP_LOGI("Menu", "Entering Mode menu");
-}
-
-void ossmEnterSettingsMenu() {
-    menuState.context = MenuContextSettings;
-    // Set default based on WiFi connection state
-    if (WiFi.status() == WL_CONNECTED) {
-        menuState.currentOption = Menu::WiFiInfo;
-    } else {
-        menuState.currentOption = Menu::WiFiSetup;
-    }
-    ESP_LOGI("Menu", "Entering Settings menu");
-}
-
-void ossmReturnToSettingsMenu() {
-    menuState.context = MenuContextSettings;
-    ESP_LOGI("Menu", "Returning to Settings menu");
-}
-
-void ossmReturnToRootMenu() {
-    menuState.context = MenuContextRoot;
-    menuState.currentOption = Menu::RootMode;
-    ESP_LOGI("Menu", "Returning to Root menu");
 }
 
 void ossmFactoryReset() { pages::runFactoryReset(); }

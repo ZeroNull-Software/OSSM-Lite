@@ -15,16 +15,13 @@ namespace pages {
 
     static void drawPreflightTask(void *pvParameters) {
         // Get the menu string for the currently selected mode. The preflight
-        // page is only shown for the three modes, so index the mode list by
-        // the selected option, defensively clamped.
-        const char* menuString = ui::strings::strokeEngine;
-
-        if (menuState.context == MenuContextMode) {
-            int idx = (int)menuState.currentOption - (int)Menu::StrokeEngine;
-            if (idx < 0) idx = 0;
-            if (idx > 2) idx = 2;
-            menuString = modeMenuStrings[idx];
-        }
+        // page is only shown for the three modes, which are the first three
+        // Menu values, so index the mode list by the selected option,
+        // defensively clamped.
+        int idx = (int)menuState.currentOption - (int)Menu::StrokeEngine;
+        if (idx < 0) idx = 0;
+        if (idx > 2) idx = 2;
+        const char* menuString = modeMenuStrings[idx];
 
         float speedPercentage;
 

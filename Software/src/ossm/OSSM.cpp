@@ -24,15 +24,23 @@ void OSSM::ble_click(String commandString) {
 
     switch (command.command) {
         case Commands::goToStrokeEngine:
-            menuState.currentOption = Menu::StrokeEngine;
             if (stateMachine != nullptr) {
-                stateMachine->process_event(ButtonPress{});
+                // Leave the Settings submenu if needed, then enter the mode
+                // via its explicit event (no shared-selection race).
+                stateMachine->process_event(ReturnToMenu{});
+                stateMachine->process_event(GoToStrokeEngine{});
             }
             break;
         case Commands::goToStreaming:
-            menuState.currentOption = Menu::Streaming;
             if (stateMachine != nullptr) {
-                stateMachine->process_event(ButtonPress{});
+                stateMachine->process_event(ReturnToMenu{});
+                stateMachine->process_event(GoToStreaming{});
+            }
+            break;
+        case Commands::goToAdvancedPenetration:
+            if (stateMachine != nullptr) {
+                stateMachine->process_event(ReturnToMenu{});
+                stateMachine->process_event(GoToAdvancedPenetration{});
             }
             break;
         case Commands::goToMenu:
@@ -41,12 +49,10 @@ void OSSM::ble_click(String commandString) {
             }
             break;
         case Commands::setSpeed:
-            // BLE devices can be trusted to send true value
-            // and can bypass potentiomer smoothing logic
-            bleState.lastSpeedCommandWasFromBLE = true;
-            // Use speed knob config to determine how to handle BLE speed
-            // command
-            settings.speedBLE = command.value;
+            // Remote clients (BLE/HTTP) can be trusted to send true values
+            // and bypass the potentiometer smoothing logic
+            commsState.lastSpeedCommandWasRemote = true;
+            settings.speedRemote = command.value;
             break;
         case Commands::setDepth:
             command.value = constrain(command.value, 1.0f, 100.0f);

@@ -32,6 +32,11 @@ struct OSSMStateMachine {
 
             "homing"_s / startHoming = "homing.run"_s,
             "homing.run"_s + error = "error"_s,
+            // Emergency stop (e.g. BLE go:menu) works from anywhere, including
+            // mid-homing/measuring. The homing task re-checks the state before
+            // issuing further motion.
+            "homing.run"_s + returnToMenu / emergencyStop = "menu"_s,
+            "measure.run"_s + returnToMenu / emergencyStop = "menu"_s,
             "homing.run"_s + done[isFirstHomed] / startHoming = "measure.run"_s,
             "homing.run"_s + done[(isOption(Menu::AdvancedPenetration))] / setHomed = "advancedPenetration"_s,
             "homing.run"_s + done[(isOption(Menu::StrokeEngine))] / setHomed = "strokeEngine"_s,
@@ -49,21 +54,32 @@ struct OSSMStateMachine {
 
             "menu"_s / (drawMenu) = "menu.idle"_s,
 
-            "menu.idle"_s + buttonPress[(isOption(Menu::RootMode))] / (enterModeMenu) = "menu.idle"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::RootSettings))] / (enterSettingsMenu) = "menu.idle"_s,
-            
+            // Root menu: the three play modes plus Settings. Returning from a
+            // mode lands back here ("menu"_s above), at the root menu.
             "menu.idle"_s + buttonPress[(isOption(Menu::StrokeEngine))] = "strokeEngine"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::Streaming))] = "streaming"_s,
             "menu.idle"_s + buttonPress[(isOption(Menu::AdvancedPenetration))] = "advancedPenetration"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.idle"_s,
-            "menu.idle"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
+            "menu.idle"_s + buttonPress[(isOption(Menu::Settings))] = "menu.settings"_s,
             "menu.idle"_s + doubleBoardPress / reverseRail = "menu.idle"_s,
-            
-            // Long press inside a submenu (Mode/Settings) goes back one level
-            // to the root. At the root a long press is a no-op.
-            "menu.idle"_s + longPress[isMenuSubmenu] / returnToRootMenu = "menu.idle"_s,
+            // Long press at the root menu is a no-op.
+
+            // Remote mode entry (BLE go:<mode> / HTTP /start/<mode>): explicit
+            // events, independent of the menu's highlighted selection.
+            "menu.idle"_s + goToStrokeEngine = "strokeEngine"_s,
+            "menu.idle"_s + goToStreaming = "streaming"_s,
+            "menu.idle"_s + goToAdvancedPenetration = "advancedPenetration"_s,
+
+            // Settings submenu, modelled as its own state. The menu draw task
+            // keeps running across menu.idle <-> menu.settings transitions and
+            // re-seeds the selection at the first item of the new menu.
+            "menu.settings"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.settings"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
+            "menu.settings"_s + doubleBoardPress / reverseRail = "menu.settings"_s,
+            // Long press inside Settings goes back to the root menu.
+            "menu.settings"_s + longPress = "menu.idle"_s,
+            "menu.settings"_s + returnToMenu = "menu.idle"_s,
 
             "advancedPenetration"_s [isNotHomed] = "homing"_s,
             "advancedPenetration"_s [isPreflightSafe] / (startAdvancedPenetration) = "advancedPenetration.idle"_s,
@@ -136,10 +152,12 @@ struct OSSMStateMachine {
             "wifi.idle"_s + done / stopWifiPortal = "menu"_s,
             "wifi.idle"_s + buttonPress / stopWifiPortal = "menu"_s,
             "wifi.idle"_s + longPress / resetWiFi = "restart"_s,
+            "wifi.idle"_s + returnToMenu / stopWifiPortal = "menu"_s,
             
             "wifiInfo"_s / drawWiFiInfo = "wifiInfo.idle"_s,
             "wifiInfo.idle"_s + buttonPress = "menu"_s,
             "wifiInfo.idle"_s + longPress = "menu"_s,
+            "wifiInfo.idle"_s + returnToMenu = "menu"_s,
 
             "error"_s / drawError = "error.idle"_s,
             "error.idle"_s + buttonPress / restart = X,

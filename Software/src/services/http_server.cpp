@@ -4,18 +4,25 @@
 // OpenAPI specification in data/http/openapi.json to keep it accurate.
 //
 // Routes:
-// - GET  /                    welcome page (unauthenticated)
-// - GET  /status              machine status (unauthenticated, read-only)
-// - GET  /openapi.json        OpenAPI specification (unauthenticated)
-// - POST /start/strokeengine  start stroke engine mode (authenticated)
-// - POST /start/streaming     start streaming mode (authenticated)
-// - PUT  /speed               set speed 0-100 (authenticated, motion states)
-// - PUT  /position/min        set min position 0-100 (authenticated, motion states)
-// - PUT  /position/max        set max position 0-100 (authenticated, motion states)
-// - PUT  /pattern             set pattern index (authenticated, stroke engine)
+// - GET  /                          welcome page (unauthenticated)
+// - GET  /status                    machine status (unauthenticated, read-only)
+// - GET  /openapi.json              OpenAPI specification (unauthenticated)
+// - POST /stop                      emergency stop, return to menu (authenticated, ANY state)
+// - POST /start/strokeengine        start stroke engine mode (authenticated)
+// - POST /start/streaming           start streaming mode (authenticated)
+// - POST /start/advancedpenetration start advanced penetration mode (authenticated)
+// - PUT  /speed                     set speed 0-100 (authenticated, play modes)
+// - PUT  /position/min              set min position 0-100 (authenticated, play modes)
+// - PUT  /position/max              set max position 0-100 (authenticated, play modes)
+// - PUT  /sensation                 set sensation 0-100 (authenticated, play modes)
+// - PUT  /buffer                    set latency buffer 0-100 (authenticated, streaming)
+// - PUT  /pattern                   set pattern index (authenticated, stroke engine)
+// - POST /stream                    queue a position target (authenticated, streaming.idle)
 //
-// Motion routes mirror the BLE command semantics (see
-// services/communication/command.hpp) and require a Bearer API key.
+// Motion routes mirror the BLE command semantics and share the same per-state
+// validity gates (services/communication/validation.hpp). Reads are always
+// available; /stop is accepted in any state. All write routes require a
+// Bearer API key.
 
 #include "http_server.h"
 
@@ -24,13 +31,16 @@
 #include <WebServer.h>
 #include <WiFi.h>
 
+#include <chrono>
 #include <cmath>
 #include <random>
 
+#include "communication/queue.h"
+#include "communication/validation.hpp"
 #include "generated/openapi_spec_json.h"
 #include "generated/root_page_html.h"
-#include "ossm/state/ble.h"
-#include "ossm/state/menu.h"
+#include "MenuItems.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/settings.h"
 #include "ossm/state/state.h"
 #include "services/encoder.h"
@@ -67,35 +77,8 @@ static String currentStateName() {
     return name;
 }
 
-static bool isInStreamingMode() {
-    return stateMachine != nullptr && stateMachine->is("streaming.idle"_s);
-}
-
-static bool isInStrokeEngineMode() {
-    return stateMachine != nullptr &&
-           (stateMachine->is("strokeEngine.idle"_s) ||
-            stateMachine->is("strokeEngine.pattern"_s));
-}
-
-// Speed/position updates are only safe while a motion mode is active
-static bool isInMotionMode() {
-    return isInStreamingMode() || isInStrokeEngineMode();
-}
-
-static bool isStreamingActive() {
-    return stateMachine != nullptr &&
-           (stateMachine->is("streaming"_s) ||
-            stateMachine->is("streaming.idle"_s) ||
-            stateMachine->is("streaming.preflight"_s));
-}
-
-static bool isStrokeEngineActive() {
-    return stateMachine != nullptr &&
-           (stateMachine->is("strokeEngine"_s) ||
-            stateMachine->is("strokeEngine.idle"_s) ||
-            stateMachine->is("strokeEngine.pattern"_s) ||
-            stateMachine->is("strokeEngine.preflight"_s));
-}
+// Per-state validity gates are shared with BLE (comms_validation namespace) so
+// both interfaces accept writes in exactly the same states.
 
 // ---------------------------------------------------------------------------
 // Response helpers
@@ -297,30 +280,55 @@ void handleStatus() {
     sendJson(200, doc);
 }
 
-// Mirror BLE startStrokeEngine()/startStreaming(): return to menu, select the
-// mode, then press. Only attempt this from states where the event sequence is
-// safe (ButtonPress has other meanings in e.g. error.idle or homing).
+// Mirror BLE go:<mode>: return to the menu (emergency-stopping any active
+// mode), then fire the mode's explicit entry event. ReturnToMenu is the
+// dedicated event for returning — LongPress would reset WiFi from wifi.idle
+// or cancel calibration. The GoTo<Mode> events act only in the root menu and
+// carry no shared state, so they cannot race the menu draw task.
 static bool enterMode(Menu mode) {
     if (stateMachine == nullptr) {
         return false;
     }
     if (!stateMachine->is("menu.idle"_s)) {
-        stateMachine->process_event(LongPress{});
+        stateMachine->process_event(ReturnToMenu{});
     }
     if (!stateMachine->is("menu.idle"_s)) {
         return false;
     }
-    menuState.currentOption = mode;
-    settings.speedBLE = 0.0;
-    stateMachine->process_event(ButtonPress{});
+    settings.speedRemote = 0.0;
+    switch (mode) {
+        case Menu::StrokeEngine:
+            stateMachine->process_event(GoToStrokeEngine{});
+            break;
+        case Menu::Streaming:
+            stateMachine->process_event(GoToStreaming{});
+            break;
+        case Menu::AdvancedPenetration:
+            stateMachine->process_event(GoToAdvancedPenetration{});
+            break;
+        default:
+            return false;
+    }
     return true;
 }
 
+// Emergency stop, mirroring BLE go:menu: accepted in ANY state. States with
+// nothing to stop (e.g. the menu or error screen) simply ignore the event.
+void handleStop() {
+    if (stateMachine != nullptr) {
+        stateMachine->process_event(ReturnToMenu{});
+    }
+    JsonDocument doc;
+    doc["success"] = true;
+    doc["state"] = currentStateName();
+    sendJson(200, doc);
+}
+
 void handleStartStrokeEngine() {
-    if (!isStrokeEngineActive()) {
+    if (!comms_validation::inStrokeEngine()) {
         enterMode(Menu::StrokeEngine);
     }
-    if (isStrokeEngineActive()) {
+    if (comms_validation::inStrokeEngine()) {
         JsonDocument doc;
         doc["success"] = true;
         doc["state"] = currentStateName();
@@ -332,10 +340,10 @@ void handleStartStrokeEngine() {
 }
 
 void handleStartStreaming() {
-    if (!isStreamingActive()) {
+    if (!comms_validation::inStreaming()) {
         enterMode(Menu::Streaming);
     }
-    if (isStreamingActive()) {
+    if (comms_validation::inStreaming()) {
         JsonDocument doc;
         doc["success"] = true;
         doc["state"] = currentStateName();
@@ -346,8 +354,23 @@ void handleStartStreaming() {
     }
 }
 
+void handleStartAdvancedPenetration() {
+    if (!comms_validation::inAdvancedPenetration()) {
+        enterMode(Menu::AdvancedPenetration);
+    }
+    if (comms_validation::inAdvancedPenetration()) {
+        JsonDocument doc;
+        doc["success"] = true;
+        doc["state"] = currentStateName();
+        sendJson(200, doc);
+    } else {
+        sendError(400, "Bad Request",
+                  "Cannot start advanced penetration from current state");
+    }
+}
+
 void handleSetSpeed() {
-    if (!isInMotionMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Speed can only be changed in streaming or stroke engine mode");
         return;
@@ -358,8 +381,8 @@ void handleSetSpeed() {
         return;
     }
     // Mirror BLE SpeedCallbacks: trusted remote speed bypasses knob smoothing
-    bleState.lastSpeedCommandWasFromBLE = true;
-    settings.speedBLE = value;
+    commsState.lastSpeedCommandWasRemote = true;
+    settings.speedRemote = value;
     pulseForCommunication();
 
     JsonDocument doc;
@@ -369,7 +392,7 @@ void handleSetSpeed() {
 }
 
 void handleSetMinPosition() {
-    if (!isInMotionMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Position can only be changed in streaming or stroke engine mode");
         return;
@@ -397,7 +420,7 @@ void handleSetMinPosition() {
 }
 
 void handleSetMaxPosition() {
-    if (!isInMotionMode()) {
+    if (!comms_validation::inPlayMode()) {
         sendError(400, "Bad Request",
                   "Position can only be changed in streaming or stroke engine mode");
         return;
@@ -425,7 +448,7 @@ void handleSetMaxPosition() {
 }
 
 void handleSetPattern() {
-    if (!isInStrokeEngineMode()) {
+    if (!comms_validation::inStrokeEngine()) {
         sendError(400, "Bad Request",
                   "Pattern can only be changed in stroke engine mode");
         return;
@@ -444,6 +467,104 @@ void handleSetPattern() {
     JsonDocument doc;
     doc["success"] = true;
     doc["pattern"] = static_cast<int>(value);
+    sendJson(200, doc);
+}
+
+void handleSetSensation() {
+    if (!comms_validation::inPlayMode()) {
+        sendError(400, "Bad Request",
+                  "Sensation can only be changed in streaming or stroke engine mode");
+        return;
+    }
+    float value;
+    if (!parsePercentBody(value)) {
+        sendError(400, "Bad Request", "Body must be a number between 0 and 100");
+        return;
+    }
+    // Mirror BLE SensationCallbacks / set:sensation
+    settings.sensation = value;
+    settings.playControl = ui::PlayControls::SENSATION;
+    encoder.setEncoderValue(settings.sensation);
+    pulseForCommunication();
+
+    JsonDocument doc;
+    doc["success"] = true;
+    doc["sensation"] = value;
+    sendJson(200, doc);
+}
+
+void handleSetBuffer() {
+    // The latency buffer is only consumed by the streaming task.
+    if (!comms_validation::inStreaming()) {
+        sendError(400, "Bad Request",
+                  "Buffer can only be changed in streaming mode");
+        return;
+    }
+    float value;
+    if (!parsePercentBody(value)) {
+        sendError(400, "Bad Request", "Body must be a number between 0 and 100");
+        return;
+    }
+    // Mirror BLE set:buffer
+    settings.buffer = value;
+    settings.playControl = ui::PlayControls::BUFFER;
+    encoder.setEncoderValue(settings.buffer);
+    pulseForCommunication();
+
+    JsonDocument doc;
+    doc["success"] = true;
+    doc["buffer"] = value;
+    sendJson(200, doc);
+}
+
+void handleStream() {
+    // Motion targets only make sense while the streaming task is consuming
+    // the queue (mirrors BLE stream: / the Stream characteristic).
+    if (!comms_validation::inStreamingIdle()) {
+        sendError(400, "Bad Request",
+                  "Stream targets are only accepted in streaming mode");
+        return;
+    }
+    float position;
+    float timeMs;
+    String body = httpServer.arg("plain");
+    body.trim();
+    if (body.startsWith("{")) {
+        // JSON form: {"position": 0-100, "time": milliseconds}
+        JsonDocument doc;
+        if (deserializeJson(doc, body) != DeserializationError::Ok ||
+            !doc["position"].is<float>() || !doc["time"].is<float>()) {
+            sendError(400, "Bad Request",
+                      "Body must be {\"position\": 0-100, \"time\": ms}");
+            return;
+        }
+        position = doc["position"].as<float>();
+        timeMs = doc["time"].as<float>();
+    } else {
+        // Text form "POS:TIME", mirroring the BLE Stream characteristic
+        int sep = body.indexOf(':');
+        if (sep < 0 ||
+            !parseStrictFloat(body.substring(0, sep), position) ||
+            !parseStrictFloat(body.substring(sep + 1), timeMs)) {
+            sendError(400, "Bad Request",
+                      "Body must be {\"position\": 0-100, \"time\": ms} or POS:TIME");
+            return;
+        }
+    }
+    if (!(position >= 0.0f && position <= 100.0f) ||
+        timeMs != std::floor(timeMs) || timeMs < 0.0f || timeMs > 65535.0f) {
+        sendError(400, "Bad Request",
+                  "position must be 0-100 and time an integer 0-65535 ms");
+        return;
+    }
+    targetQueue.push({position, static_cast<uint16_t>(timeMs),
+                      std::chrono::steady_clock::now(), 0});
+    pulseForCommunication();
+
+    JsonDocument doc;
+    doc["success"] = true;
+    doc["position"] = position;
+    doc["time"] = static_cast<int>(timeMs);
     sendJson(200, doc);
 }
 
@@ -495,13 +616,19 @@ void initHttpServer() {
     httpServer.on("/status", HTTP_GET, handleStatus);
     httpServer.on("/openapi.json", HTTP_GET, handleOpenAPI);
 
-    // Authenticated motion routes
+    // Authenticated motion routes. /stop is accepted in any state; the rest
+    // share the per-mode validity gates with BLE (comms_validation).
+    httpServer.on("/stop", HTTP_POST, withAuth(handleStop));
     httpServer.on("/start/strokeengine", HTTP_POST, withAuth(handleStartStrokeEngine));
     httpServer.on("/start/streaming", HTTP_POST, withAuth(handleStartStreaming));
+    httpServer.on("/start/advancedpenetration", HTTP_POST, withAuth(handleStartAdvancedPenetration));
     httpServer.on("/speed", HTTP_PUT, withAuth(handleSetSpeed));
     httpServer.on("/position/min", HTTP_PUT, withAuth(handleSetMinPosition));
     httpServer.on("/position/max", HTTP_PUT, withAuth(handleSetMaxPosition));
+    httpServer.on("/sensation", HTTP_PUT, withAuth(handleSetSensation));
+    httpServer.on("/buffer", HTTP_PUT, withAuth(handleSetBuffer));
     httpServer.on("/pattern", HTTP_PUT, withAuth(handleSetPattern));
+    httpServer.on("/stream", HTTP_POST, withAuth(handleStream));
 
     httpServer.onNotFound([]() {
         sendError(404, "Not Found", "Unknown route: " + httpServer.uri());

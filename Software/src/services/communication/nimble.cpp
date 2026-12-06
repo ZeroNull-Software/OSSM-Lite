@@ -2,7 +2,9 @@
 
 #include "constants/Version.h"
 #include "command.hpp"
+#include "command/commands.hpp"
 #include "config.hpp"
+#include "validation.hpp"
 #include "fleshy.hpp"
 #include "gpio.hpp"
 #include "ossm/OSSM.h"
@@ -73,18 +75,15 @@ void nimbleLoop(void* pvParameters) {
     int lastConnCount = 0;
     int lastMessageTime = 0;
     while (true) {
-        // Check if we should be advertising (no connections)
+        // Advertise whenever no client is connected, in ANY state: the device
+        // is always discoverable under its configured name. Command validity
+        // is enforced per-command instead (see validation.hpp).
         if (pServer->getConnectedCount() == 0) {
-            // If not advertising and no connections, restart advertising
-            if (stateMachine->is("menu.idle"_s) || stateMachine->is("error.idle"_s) || stateMachine->is("wifi.idle"_s)) {
-                if (!pServer->getAdvertising()->isAdvertising()) {
-                    pServer->startAdvertising();
-                    ESP_LOGI("NIMBLE",
-                            "No connections and not advertising, restarting "
-                            "advertising");
-                }
-            } else {
-                pServer->stopAdvertising();
+            if (!pServer->getAdvertising()->isAdvertising()) {
+                pServer->startAdvertising();
+                ESP_LOGI("NIMBLE",
+                        "No connections and not advertising, restarting "
+                        "advertising");
             }
 
             if (lostConnectionTime > 0) {
@@ -165,8 +164,19 @@ void nimbleLoop(void* pvParameters) {
         while (!messageQueue.empty()) {
             String cmd = messageQueue.front();
             messageQueue.pop();
-            ossm->ble_click(cmd);
-            pChr->setValue("ok:" + cmd);
+            // Mode gate: a command that changes machine behaviour only
+            // executes in a state where it makes sense. go:menu (emergency
+            // stop) is always allowed. Validate at execution time so queued
+            // commands are judged against the state they run in.
+            if (comms_validation::isCommandAllowed(
+                    commandFromString(cmd).command)) {
+                ossm->ble_click(cmd);
+                pChr->setValue("ok:" + cmd);
+            } else {
+                ESP_LOGW("NIMBLE", "Command rejected in current state: %s",
+                         cmd.c_str());
+                pChr->setValue("fail:" + cmd);
+            }
 
             // Trigger LED communication pulse for command processing
             pulseForCommunication();

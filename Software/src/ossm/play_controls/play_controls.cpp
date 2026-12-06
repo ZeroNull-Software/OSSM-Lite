@@ -1,7 +1,7 @@
 #include "play_controls.h"
 
 #include "services/board.h"
-#include "ossm/state/ble.h"
+#include "ossm/state/comms.h"
 #include "ossm/state/settings.h"
 #include "ossm/state/state.h"
 #include "services/encoder.h"
@@ -69,12 +69,12 @@ static void drawPlayControlsTask(void *pvParameters) {
 
         if (abs(next.speedKnob - settings.speedKnob) > 1.0 &&
             next.speedKnob <= settings.speed ) {
-            resetLastSpeedCommandWasFromBLE();
+            resetLastSpeedCommandWasRemote();
         }
 
         next.speed = next.speedKnob;
-        if (settings.speedBLE > 0.0 && wasLastSpeedCommandFromBLE()) {
-            next.speed = settings.speedBLE;
+        if (settings.speedRemote > 0.0 && wasLastSpeedCommandFromRemote()) {
+            next.speed = settings.speedRemote;
         }
 
         if (next.speed != settings.speed) {

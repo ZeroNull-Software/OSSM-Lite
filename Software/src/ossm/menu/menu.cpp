@@ -16,35 +16,26 @@ using namespace sml;
 namespace menu {
 
     // Resolve the visible item list, the matching Menu enum values and the
-    // item count for the current menu context. The Settings list is dynamic:
-    // WiFi Info / Disconnect WiFi are only offered while connected, WiFi Setup
-    // only while disconnected; Reboot is always present.
-    static void getMenuList(MenuContext context, wl_status_t wifiState,
+    // item count for the active menu. The Settings list is dynamic: WiFi Info /
+    // Disconnect WiFi are only offered while connected, WiFi Setup only while
+    // disconnected; Reboot is always present.
+    static void getMenuList(bool settingsMenu, wl_status_t wifiState,
                             const char* const*& items, const Menu*& options,
                             int& numOptions) {
-        switch (context) {
-            case MenuContextMode:
-                items = modeMenuStrings;
-                options = modeMenuOptions;
+        if (settingsMenu) {
+            if (wifiState == WL_CONNECTED) {
+                items = settingsMenuStringsConnected;
+                options = settingsMenuOptionsConnected;
                 numOptions = 3;
-                break;
-            case MenuContextSettings:
-                if (wifiState == WL_CONNECTED) {
-                    items = settingsMenuStringsConnected;
-                    options = settingsMenuOptionsConnected;
-                    numOptions = 3;
-                } else {
-                    items = settingsMenuStringsDisconnected;
-                    options = settingsMenuOptionsDisconnected;
-                    numOptions = 2;
-                }
-                break;
-            case MenuContextRoot:
-            default:
-                items = rootMenuStrings;
-                options = rootMenuOptions;
+            } else {
+                items = settingsMenuStringsDisconnected;
+                options = settingsMenuOptionsDisconnected;
                 numOptions = 2;
-                break;
+            }
+        } else {
+            items = rootMenuStrings;
+            options = rootMenuOptions;
+            numOptions = 4;
         }
     }
 
@@ -53,7 +44,7 @@ namespace menu {
         const int clicksPerRow = 3;
         int lastRow = -1;  // forces the first selection sync
         wl_status_t wifiState = WL_IDLE_STATUS;
-        MenuContext lastContext = (MenuContext)-1;  // forces initial setup
+        int lastMenu = -1;  // forces the first selection sync
 
         encoder.setAcceleration(0);
 
@@ -61,16 +52,22 @@ namespace menu {
 
         auto isInCorrectState = []() {
             return stateMachine->is("menu"_s) ||
-                   stateMachine->is("menu.idle"_s);
+                   stateMachine->is("menu.idle"_s) ||
+                   stateMachine->is("menu.settings"_s);
         };
 
         while (isInCorrectState()) {
             wl_status_t newWifiState = WiFiClass::status();
 
+            // The active menu is owned by the state machine: menu.idle is the
+            // root menu, menu.settings the Settings submenu.
+            const int currentMenu =
+                stateMachine->is("menu.settings"_s) ? 1 : 0;
+
             const char* const* items = nullptr;
             const Menu* options = nullptr;
             int numOptions = 0;
-            getMenuList(menuState.context, newWifiState, items, options,
+            getMenuList(currentMenu == 1, newWifiState, items, options,
                         numOptions);
 
             // Keep the encoder range in sync with the visible list.
@@ -78,13 +75,13 @@ namespace menu {
             const int maxClicks = clicksPerRow * (numOptions - 1);
             encoder.setBoundaries(0, maxClicks, true);
 
-            // A context switch (root <-> submenu) re-seeds the selection at
+            // A menu switch (root <-> Settings) re-seeds the selection at
             // the first item so the user always lands at the top of a menu.
-            if (menuState.context != lastContext) {
+            if (currentMenu != lastMenu) {
                 encoder.setEncoderValue(0);
                 lastRow = 0;
                 menuState.currentOption = options[0];
-                lastContext = menuState.context;
+                lastMenu = currentMenu;
                 isFirstDraw = true;
             }
 
@@ -118,8 +115,8 @@ namespace menu {
                 menuState.currentOption = options[row];
             }
 
-            ESP_LOGD("Menu", "row: %d, menuOption: %d, context: %d", row,
-                     (int)menuState.currentOption, (int)menuState.context);
+            ESP_LOGD("Menu", "row: %d, menuOption: %d, settings: %d", row,
+                     (int)menuState.currentOption, currentMenu);
 
             if (xSemaphoreTake(displayMutex, 100) == pdTRUE) {
                 ui::MenuData data{};

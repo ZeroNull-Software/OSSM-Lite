@@ -1,8 +1,10 @@
 #ifndef OSSM_SOFTWARE_COMMANDS_H
 #define OSSM_SOFTWARE_COMMANDS_H
 
-// These are BLE commands that we will process and send to the state machine.
-// The state machine will execute these commands if appropiate
+// Command vocabulary of the legacy text protocol (BLE command characteristic).
+// The state machine executes these commands where appropriate; the per-command
+// validity gates (services/communication/validation.hpp) are shared with the
+// HTTP API, whose endpoints mirror the same semantics.
 
 namespace Prefix {
     const char goTo[] PROGMEM = "go:";
@@ -13,6 +15,7 @@ enum class Commands {
     // GO TO
     goToStrokeEngine,
     goToStreaming,
+    goToAdvancedPenetration,
     goToMenu,
 
     // SET VALUES (current)
@@ -142,6 +145,7 @@ inline CommandValue commandFromString(const String& str) {
     if (str.startsWith("go:")) {
         if (str == "go:strokeEngine") return {Commands::goToStrokeEngine, 0, 0};
         if (str == "go:streaming") return {Commands::goToStreaming, 0, 0};
+        if (str == "go:advancedPenetration") return {Commands::goToAdvancedPenetration, 0, 0};
         if (str == "go:menu") return {Commands::goToMenu, 0, 0};
         return {Commands::goToMenu, 0, 0};  // Default
     }

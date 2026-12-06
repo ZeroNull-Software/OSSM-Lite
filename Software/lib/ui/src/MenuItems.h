@@ -6,10 +6,9 @@
 /**
  * Menu hierarchy:
  * [Root]
- *   [Mode]
- *     [Stroke Engine]
- *     [Streaming]
- *     [Advanced Penetration]
+ *   [Stroke Engine]
+ *   [Streaming]
+ *   [Advanced Penetration]
  *   [Settings]
  *     [WiFi Info] (when connected)
  *     [Disconnect WiFi] (when connected)
@@ -17,14 +16,13 @@
  *     [Reboot]
  */
 enum Menu {
-    // Root menu
-    RootMode,
-    RootSettings,
-
-    // Mode submenu
+    // Root menu: the three play modes followed by Settings. Keep the modes
+    // first and contiguous: the preflight page indexes modeMenuStrings by
+    // (option - Menu::StrokeEngine).
     StrokeEngine,
     Streaming,
     AdvancedPenetration,
+    Settings,
 
     // Settings submenu
     WiFiInfo,
@@ -36,12 +34,15 @@ enum Menu {
 };
 
 // Root menu items
-static const char* rootMenuStrings[2] = {
-    ui::strings::mode,
+static const char* rootMenuStrings[4] = {
+    ui::strings::strokeEngine,
+    ui::strings::streaming,
+    ui::strings::advancedPenetration,
     ui::strings::settings,
 };
 
-// Mode submenu items
+// Mode titles, indexed by (Menu option - Menu::StrokeEngine). Used by the
+// preflight page to name the mode being started.
 static const char* modeMenuStrings[3] = {
     ui::strings::strokeEngine,
     ui::strings::streaming,
@@ -61,13 +62,12 @@ static const char* settingsMenuStringsConnected[3] = {
     ui::strings::reboot,
 };
 
-// Maps encoder row index (0..n-1) to the Menu enum value for each context.
+// Maps encoder row index (0..n-1) to the Menu enum value for each menu.
 // The draw task uses these so the state machine guards (isOption) always see
-// the enum value of the visually highlighted item, whatever the context.
-static const Menu rootMenuOptions[2] = {Menu::RootMode, Menu::RootSettings};
-
-static const Menu modeMenuOptions[3] = {Menu::StrokeEngine, Menu::Streaming,
-                                        Menu::AdvancedPenetration};
+// the enum value of the visually highlighted item, whichever menu is active.
+static const Menu rootMenuOptions[4] = {Menu::StrokeEngine, Menu::Streaming,
+                                        Menu::AdvancedPenetration,
+                                        Menu::Settings};
 
 static const Menu settingsMenuOptionsConnected[3] = {Menu::WiFiInfo,
                                                      Menu::DisconnectWiFi,

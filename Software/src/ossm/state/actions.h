@@ -34,12 +34,6 @@ void ossmDisconnectWiFi();
 void ossmFactoryReset();
 void ossmRestart();
 
-// Menu navigation actions
-void ossmEnterModeMenu();
-void ossmEnterSettingsMenu();
-void ossmReturnToSettingsMenu();
-void ossmReturnToRootMenu();
-
 namespace actions {
     constexpr auto drawHello = []() { ossmDrawHello(); };
 
@@ -121,12 +115,6 @@ namespace actions {
     constexpr auto setNotHomed = []() { ossmSetNotHomed(); };
 
     constexpr auto restart = []() { ossmRestart(); };
-
-    // Menu navigation actions
-    constexpr auto enterModeMenu = []() { ossmEnterModeMenu(); };
-    constexpr auto enterSettingsMenu = []() { ossmEnterSettingsMenu(); };
-    constexpr auto returnToSettingsMenu = []() { ossmReturnToSettingsMenu(); };
-    constexpr auto returnToRootMenu = []() { ossmReturnToRootMenu(); };
 
 }  // namespace actions
 

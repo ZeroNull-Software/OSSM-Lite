@@ -3,7 +3,6 @@
 #include "advanced_penetration_structs.h"
 #include "advanced_penetration_ui.h"
 #include "ossm/state/calibration.h"
-#include "ossm/state/menu.h"
 #include "services/communication/nimble.h"
 #include "services/led.h"
 #include "services/stepper.h"
@@ -82,11 +81,15 @@ namespace advanced_penetration {
 
     class AdvancedCommandCallbacks : public NimBLECharacteristicCallbacks {
         void onWrite(NimBLECharacteristic* pCharacteristic, NimBLEConnInfo& connInfo) override {
+            // Control changes only apply while AP mode owns the machine; enter
+            // the mode explicitly (go:advancedPenetration) first. No
+            // mode-switching side effect.
             if (!(stateMachine->is("advancedPenetration"_s) || stateMachine->is("advancedPenetration.idle"_s) ||
                 stateMachine->is("advancedPenetration.presets"_s))) {
-                stateMachine->process_event(LongPress{});
-                menuState.currentOption = Menu::AdvancedPenetration;
-                stateMachine->process_event(ButtonPress{});
+                String cmd = pCharacteristic->getValue();
+                ESP_LOGW("Advanced", "Control write rejected outside AP mode: %s", cmd.c_str());
+                pCharacteristic->setValue("fail:" + cmd);
+                return;
             }
             String cmd = pCharacteristic->getValue();
             bool saved = currentSettings.processStringCommand(cmd);

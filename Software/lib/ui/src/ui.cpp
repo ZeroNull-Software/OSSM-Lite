@@ -418,14 +418,16 @@ namespace ui {
         u8g2_SetClipWindow(u8g2, 0, 0, textClipRight, SCREEN_HEIGHT);
 
         u8g2_SetFont(u8g2, Font::base);
-        if (n > 1) {
-            int prevIdx = (idx - 1 + n) % n;
+        // Render-only boundary indication: the selected item stays centered,
+        // but the row above is left blank on the first item and the row below
+        // on the last item. Scrolling itself still wraps (encoder behaviour).
+        if (idx > 0) {
             u8g2_DrawUTF8(u8g2, leftPadding, itemHeight * 1,
-                          data.items[prevIdx]);
-
-            int nextIdx = (idx + 1) % n;
+                          data.items[idx - 1]);
+        }
+        if (idx < n - 1) {
             u8g2_DrawUTF8(u8g2, leftPadding, itemHeight * 3,
-                          data.items[nextIdx]);
+                          data.items[idx + 1]);
         }
 
         u8g2_SetFont(u8g2, Font::bold);

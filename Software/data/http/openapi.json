@@ -3,7 +3,7 @@
   "info": {
     "title": "CYBORGTOP x OSSM HTTP API",
     "version": "1.0.0",
-    "description": "HTTP control API for the CYBORGTOP x OSSM firmware (ZeroNull edition, built on OSSM Lite), mirroring the BLE interface. Motion endpoints require a Bearer API key and are only accepted while the machine is in an appropriate state."
+    "description": "HTTP control API for the CYBORGTOP x OSSM firmware (ZeroNull edition, built on OSSM Lite), mirroring the BLE interface. Reads are always available in any state. Write endpoints require a Bearer API key and are gated by the active mode, exactly like the BLE commands: play parameters in Stroke Engine/Streaming, pattern in Stroke Engine, buffer and stream targets in Streaming. POST /stop (emergency stop) is accepted in any state."
   },
   "servers": [{ "url": "/" }],
   "components": {
@@ -19,7 +19,7 @@
         "type": "object",
         "properties": {
           "timestamp": { "type": "integer", "description": "Milliseconds since boot" },
-          "state": { "type": "string", "description": "State machine state, e.g. menu.idle, streaming.idle, strokeEngine.idle, error.idle" },
+          "state": { "type": "string", "description": "State machine state, e.g. menu.idle, menu.settings, streaming.idle, strokeEngine.idle, error.idle" },
           "speed": { "type": "number" },
           "minPosition": { "type": "number" },
           "maxPosition": { "type": "number" },
@@ -43,6 +43,14 @@
         "required": ["value"],
         "properties": {
           "value": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      },
+      "StreamBody": {
+        "type": "object",
+        "required": ["position", "time"],
+        "properties": {
+          "position": { "type": "number", "minimum": 0, "maximum": 100, "description": "Target position, percent of measured rail" },
+          "time": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "Milliseconds to reach the position" }
         }
       }
     },
@@ -104,10 +112,34 @@
         }
       }
     },
+    "/stop": {
+      "post": {
+        "summary": "Emergency stop, return to menu",
+        "description": "Mirrors BLE go:menu. Accepted in ANY state: emergency-stops any active motion (including homing) and returns to the root menu. States with nothing to stop (e.g. the menu or error screen) are left unchanged.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Stop accepted; resulting state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "state": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/start/strokeengine": {
       "post": {
         "summary": "Start stroke engine pattern playback",
-        "description": "Mirrors BLE go:strokeEngine. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).",
+        "description": "Mirrors BLE go:strokeEngine. Emergency-stops any active mode first, then enters Stroke Engine from the menu. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).",
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
@@ -132,7 +164,7 @@
     "/start/streaming": {
       "post": {
         "summary": "Start streaming mode",
-        "description": "Mirrors BLE go:streaming. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).",
+        "description": "Mirrors BLE go:streaming. Emergency-stops any active mode first, then enters Streaming from the menu. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).",
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": {
@@ -154,10 +186,35 @@
         }
       }
     },
+    "/start/advancedpenetration": {
+      "post": {
+        "summary": "Start advanced penetration mode",
+        "description": "Mirrors BLE go:advancedPenetration. Emergency-stops any active mode first, then enters Advanced Penetration from the menu. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Advanced penetration mode active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "state": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/speed": {
       "put": {
         "summary": "Set machine speed (0-100)",
-        "description": "Only accepted in streaming.idle or strokeEngine.idle/pattern states.",
+        "description": "Only accepted while Stroke Engine or Streaming mode is active (any sub-state), matching BLE set:speed.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": { "$ref": "#/components/requestBodies/Percent" },
         "responses": {
@@ -183,7 +240,7 @@
     "/position/min": {
       "put": {
         "summary": "Set minimum position (0-100)",
-        "description": "Only accepted in streaming.idle or strokeEngine.idle/pattern states. Clamped below max position.",
+        "description": "Only accepted while Stroke Engine or Streaming mode is active (any sub-state). Clamped below max position.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": { "$ref": "#/components/requestBodies/Percent" },
         "responses": {
@@ -209,7 +266,7 @@
     "/position/max": {
       "put": {
         "summary": "Set maximum position (0-100)",
-        "description": "Only accepted in streaming.idle or strokeEngine.idle/pattern states. Clamped above min position.",
+        "description": "Only accepted while Stroke Engine or Streaming mode is active (any sub-state). Clamped above min position.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": { "$ref": "#/components/requestBodies/Percent" },
         "responses": {
@@ -232,10 +289,62 @@
         }
       }
     },
+    "/sensation": {
+      "put": {
+        "summary": "Set sensation (0-100)",
+        "description": "Only accepted while Stroke Engine or Streaming mode is active (any sub-state), matching BLE set:sensation. A pattern-specific parameter.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Percent" },
+        "responses": {
+          "200": {
+            "description": "Sensation applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "sensation": { "type": "number" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/buffer": {
+      "put": {
+        "summary": "Set latency-compensation buffer (0-100)",
+        "description": "Only accepted while Streaming mode is active (any sub-state), matching BLE set:buffer. The buffer number is only consumed by the streaming task; distinct from the boolean BLE Buffer toggle.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": { "$ref": "#/components/requestBodies/Percent" },
+        "responses": {
+          "200": {
+            "description": "Buffer applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "buffer": { "type": "number" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/pattern": {
       "put": {
         "summary": "Set stroke engine pattern",
-        "description": "Only accepted in strokeEngine.idle/pattern states. Indices: 0 SimpleStroke, 1 TeasingPounding, 2 RoboStroke, 3 HalfnHalf, 4 HalfnOut, 5 Deeper, 6 StopNGo, 7 Insist, 8 ProgressiveStroke, 9 Knot, 10 Slap, 11 RandomStroke, 12 PointStroke.",
+        "description": "Only accepted while Stroke Engine mode is active (any sub-state), matching BLE set:pattern. Indices: 0 SimpleStroke, 1 TeasingPounding, 2 RoboStroke, 3 HalfnHalf, 4 HalfnOut, 5 Deeper, 6 StopNGo, 7 Insist, 8 ProgressiveStroke, 9 Knot, 10 Slap, 11 RandomStroke, 12 PointStroke.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
@@ -262,6 +371,39 @@
                   "properties": {
                     "success": { "type": "boolean" },
                     "pattern": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/stream": {
+      "post": {
+        "summary": "Queue a streaming position target",
+        "description": "Mirrors BLE stream:POS:TIME. Only accepted in streaming.idle (send POST /start/streaming first). Queues a move to position (0-100, percent of measured rail) over time milliseconds; send a sequence to puppet the rail.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/StreamBody" } },
+            "text/plain": { "schema": { "type": "string", "pattern": "^(\\d|\\.)+:\\d+$", "description": "POS:TIME, e.g. 50:500" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Target queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "position": { "type": "number" },
+                    "time": { "type": "integer" }
                   }
                 }
               }
