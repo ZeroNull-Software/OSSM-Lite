@@ -588,13 +588,18 @@
 
       try {
         setStatus("confirmStatus", "Downloading firmware files…");
-        const manifest = await (await fetch("./manifest.json")).json();
+        const manifest = await (await fetch("./manifest.json", { cache: "no-cache" })).json();
         const parts = manifest.builds[0].parts;
         firmwareParts = [];
         for (const part of parts) {
           const file = part.path.split("/").pop();
           const sizeCell = addRow(file, part.offset);
-          const resp = await fetch(file); // same-origin: bins live next to this page
+          // Cache-bust per firmware version: Pages serves assets with a 4-hour
+          // browser TTL, so a plain fetch(file) can flash a stale cached bin.
+          // The ?v= query gives each release a fresh cache key, and no-cache
+          // forces revalidation even within the same version.
+          const url = firmwareVersion ? `${file}?v=${encodeURIComponent(firmwareVersion)}` : file;
+          const resp = await fetch(url, { cache: "no-cache" }); // same-origin: bins live next to this page
           if (!resp.ok) throw new Error(`could not download ${file} (HTTP ${resp.status})`);
           const buf = await resp.arrayBuffer();
           firmwareParts.push({ file, address: part.offset, data: toBinaryString(buf), size: buf.byteLength });
@@ -683,10 +688,13 @@
     // --- Firmware version notice ----------------------------------------------
     // Show which version this site serves, linking to its notes on the
     // releases page. Stays hidden if build-info.json isn't present yet.
+    // The version is also used to cache-bust the firmware downloads below.
+    let firmwareVersion = null;
     fetch("build-info.json", { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no build info"))))
       .then((info) => {
         if (!info.version) return;
+        firmwareVersion = info.version;
         $("flashVersionText").textContent = `firmware v${info.version}`;
         $("flashVersionLink").href = `releases.html?to=${encodeURIComponent(info.version)}`;
         $("flashVersion").hidden = false;
