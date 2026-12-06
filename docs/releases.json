@@ -1,14 +1,51 @@
 {
   "releases": [
     {
+      "version": "2026.12.004",
+      "date": "2026-12-06T18:43:27.211Z",
+      "url": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/tag/2026.12.004",
+      "assets": {
+        "firmware.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.004/firmware.bin",
+        "partitions.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.004/partitions.bin",
+        "bootloader.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.004/bootloader.bin",
+        "boot_app0.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.004/boot_app0.bin"
+      },
+      "prs": [
+        {
+          "number": 15,
+          "title": "Feat/http status page",
+          "url": "https://github.com/ZeroNull-Software/OSSM-Lite/pull/15",
+          "branch": "feat/http_status_page",
+          "merged": "2026-12-06T15:24:53Z",
+          "body": "Updates to HTTP status page and HTTP API docs served from the device"
+        },
+        {
+          "number": 16,
+          "title": "Feat/menu ux",
+          "url": "https://github.com/ZeroNull-Software/OSSM-Lite/pull/16",
+          "branch": "feat/menu_ux",
+          "merged": "2026-12-06T16:53:06Z",
+          "body": "Menu UX overhaul\nBLE advertising now works from any mode\nMoved BLE + HTTP command safety checks into the shared commands, so BLE and HTTP act identically\nExtended HTTP API to fully cover BLE functionality\nUpdated HTTP and BLE API docs"
+        },
+        {
+          "number": 17,
+          "title": "Feat/api enhancements",
+          "url": "https://github.com/ZeroNull-Software/OSSM-Lite/pull/17",
+          "branch": "feat/api_enhancements",
+          "merged": "2026-12-06T18:18:49Z",
+          "body": "## Bluetooth device identity\n- Unique device names out of the box. On first boot and after a factory reset (hold button at power-on), the device now generates a random Bluetooth name of the form OSSM-XXXXXXX, replacing the fixed CYBORGTOP default. This is the name advertised over BLE.\n- BLE rename limit raised from 8 → 20 characters\n\n## Settings menu\n- Bluetooth Info — shows the advertised device name and whether Bluetooth is enabled (click or long-press to exit).\n- Disable / Enable Bluetooth — Toggling reboots the device, consistent with rename/direction. When disabled, the BLE stack is never initialised. Existing devices without the flag default to enabled.\n- API Key — shows the current HTTP API key on-screen. Double-click generates a new key\n\n## HTTP status page & API\n- /status gains two fields: deviceName (advertised BLE name) and bluetoothEnabled. OpenAPI spec updated.\n- The dashboard footer now shows the device Bluetooth name"
+        }
+      ]
+    },
+    {
       "version": "2026.12.003",
-      "date": "2026-12-06T13:22:22.506Z",
+      "date": "2026-12-06T13:22:22Z",
       "url": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/tag/2026.12.003",
       "assets": {
-        "firmware.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/firmware.bin",
-        "partitions.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/partitions.bin",
         "bootloader.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/bootloader.bin",
-        "boot_app0.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/boot_app0.bin"
+        "docs.zip": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/docs.zip",
+        "firmware.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/firmware.bin",
+        "partitions.bin": "https://github.com/ZeroNull-Software/OSSM-Lite/releases/download/2026.12.003/partitions.bin"
       },
       "prs": [
         {
