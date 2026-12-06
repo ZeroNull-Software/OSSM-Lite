@@ -6,19 +6,19 @@
       "improv": false,
       "parts": [
         {
-          "path": "https://zeronull-software.github.io/OSSM-Lite/bootloader.bin",
+          "path": "bootloader.bin",
           "offset": 4096
         },
         {
-          "path": "https://zeronull-software.github.io/OSSM-Lite/partitions.bin",
+          "path": "partitions.bin",
           "offset": 32768
         },
         {
-          "path": "https://zeronull-software.github.io/OSSM-Lite/boot_app0.bin",
+          "path": "boot_app0.bin",
           "offset": 57344
         },
         {
-          "path": "https://zeronull-software.github.io/OSSM-Lite/firmware.bin",
+          "path": "firmware.bin",
           "offset": 65536
         }
       ]

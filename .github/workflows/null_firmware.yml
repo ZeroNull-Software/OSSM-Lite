@@ -3,9 +3,7 @@ name: ZeroNull Firmware Release
 on:
   push:
     branches:
-      - null-firmware-release
-    paths:
-      - 'Software/**'
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -13,7 +11,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Decide whether this push needs a firmware build+release, or is a
+  # docs/site-only change that just needs republishing to Cloudflare.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      firmware: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.firmware }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+      - name: Detect firmware changes
+        uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'push'
+        with:
+          filters: |
+            firmware:
+              - 'Software/**'
+
   version:
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -121,11 +141,17 @@ jobs:
           cp ./firmware/partitions.bin docs/partitions.bin
           cp ./firmware/bootloader.bin docs/bootloader.bin
 
+      - name: Write build info for the site footer
+        run: |
+          printf '{\n  "version": "%s",\n  "commit": "%s"\n}\n' \
+            "${{ needs.version.outputs.version }}" "${{ github.sha }}" > docs/build-info.json
+          cat docs/build-info.json
+
       - name: Commit and push firmware to docs/
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/firmware.bin docs/partitions.bin docs/bootloader.bin
+          git add docs/firmware.bin docs/partitions.bin docs/bootloader.bin docs/build-info.json
           git commit -m "Update firmware binaries [skip ci]" || echo "No changes to commit"
           git push
 
@@ -136,18 +162,23 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const version = '${{ needs.version.outputs.version }}';
+            // Public site URL from the CF_PAGES_DOMAIN repo variable
+            // (accepts a bare domain or a full URL). Falls back to
+            // GitHub Pages if the variable isn't set.
+            const domain = '${{ vars.CF_PAGES_DOMAIN }}'.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+            const flashUrl = domain ? `https://${domain}/` : 'https://zeronull-software.github.io/OSSM-Lite/';
             const release = await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: version,
-              target_commitish: 'null-firmware-release',
+              target_commitish: 'main',
               name: version,
               body: [
                 `## OSSM-Lite Firmware \`${version}\``,
                 '',
                 `- **Build:** #${{ github.run_number }} - [view run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})`,
                 `- **Commit:** \`${{ github.sha }}\``,
-                '- **Flash online:** https://zeronull-software.github.io/OSSM-Lite/',
+                `- **Flash online:** ${flashUrl}`,
                 '',
                 '### Assets',
                 '- `firmware.bin`, `partitions.bin`, `bootloader.bin` - flash with esptool',
@@ -203,7 +234,9 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const deploymentId = ${{ steps.create_deployment.outputs.result }}.id;
-            const flashUrl = 'https://zeronull-software.github.io/OSSM-Lite/';
+            // Same CF_PAGES_DOMAIN handling as the release step above.
+            const domain = '${{ vars.CF_PAGES_DOMAIN }}'.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+            const flashUrl = domain ? `https://${domain}/` : 'https://zeronull-software.github.io/OSSM-Lite/';
             await github.rest.repos.createDeploymentStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -213,4 +246,33 @@ jobs:
               log_url: flashUrl,
               description: 'Firmware ready to flash'
             });
+
+  # Publish the site to Cloudflare Pages LAST, so it always serves the
+  # freshest docs/ - including the .bin files committed by the deploy job.
+  # Runs after a successful release, or straight after 'changes' for
+  # docs-only pushes (build/release skipped). Never runs if the build or
+  # release failed.
+  publish:
+    needs: [changes, deploy]
+    if: >-
+      always() &&
+      needs.changes.result == 'success' &&
+      (needs.deploy.result == 'success' ||
+       (needs.deploy.result == 'skipped' && needs.changes.outputs.firmware == 'false'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Check out main explicitly so we pick up the bot's
+      # "Update firmware binaries [skip ci]" commit from the deploy job.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Deploy docs/ to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy docs --project-name=${{ vars.CF_PAGES_PROJECT || 'ossm-lite' }} --branch=main
 

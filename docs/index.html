@@ -83,6 +83,10 @@
     .card .desc { font-size: 0.9rem; color: var(--text-light, #555); }
     li.wide .card { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 1rem; }
     li.wide .card .desc { flex: 1; min-width: 12rem; }
+
+    /* Build info footer — version/commit of the served firmware */
+    footer.buildinfo { font-size: 0.8rem; padding: 1rem; }
+    footer.buildinfo a { color: inherit; }
   </style>
 </head>
 
@@ -151,6 +155,31 @@
       </p>
     </div>
   </main>
+
+  <footer class="buildinfo" id="buildInfo" hidden></footer>
+  <script>
+    // Show the version/commit of the firmware binaries served alongside this
+    // page. build-info.json is written by the release workflow; stay hidden
+    // if it's absent (e.g. local preview or before the first release).
+    fetch("build-info.json", { cache: "no-cache" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no build info"))))
+      .then((info) => {
+        if (!info.version) return;
+        const el = document.getElementById("buildInfo");
+        el.append(`Firmware v${info.version}`);
+        if (info.commit) {
+          el.append(" · ");
+          const a = document.createElement("a");
+          a.href = `https://github.com/ZeroNull-Software/OSSM-Lite/commit/${info.commit}`;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = info.commit.slice(0, 7);
+          el.append(a);
+        }
+        el.hidden = false;
+      })
+      .catch(() => {});
+  </script>
 </body>
 
 </html>
