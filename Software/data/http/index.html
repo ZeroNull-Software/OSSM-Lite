@@ -69,7 +69,7 @@ footer a:hover{text-decoration:underline}
 <div class="range-labels"><span>min <b id="min">-</b>%</span><span>max <b id="max">-</b>%</span></div>
 </section>
 <footer>
-<span>Uptime <span id="up">-</span> &middot; motion endpoints require an API key</span>
+<span>Uptime <span id="up">-</span> &middot; Bluetooth <span id="btName">-</span><span id="btState"></span> &middot; motion endpoints require an API key</span>
 <span><a href="/openapi.json">OpenAPI spec</a> &middot; <a href="/status">raw JSON</a></span>
 </footer>
 </div>
@@ -114,6 +114,8 @@ $("sens").textContent=Math.round(s.sensation);
 $("sensBar").style.width=Math.max(0,Math.min(100,s.sensation))+"%";
 $("pattern").textContent=PATTERNS[s.pattern]||("#"+s.pattern);
 $("stroke").textContent=Math.round(s.stroke);
+$("btName").textContent=s.deviceName||"-";
+$("btState").textContent=s.bluetoothEnabled===false?" (disabled)":"";
 const mn=Math.max(0,Math.min(100,s.minPosition)),mx=Math.max(mn,Math.min(100,s.maxPosition));
 $("min").textContent=Math.round(mn);$("max").textContent=Math.round(mx);
 const r=$("rangeBar");r.style.left=mn+"%";r.style.width=(mx-mn)+"%";

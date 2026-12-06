@@ -46,6 +46,7 @@
 #include "services/encoder.h"
 #include "services/led.h"
 #include "services/tasks.h"
+#include "services/UserConfig.h"
 
 namespace sml = boost::sml;
 using namespace sml;
@@ -277,6 +278,9 @@ void handleStatus() {
     doc["sensation"] = settings.sensation;
     doc["buffer"] = settings.buffer;
     doc["pattern"] = static_cast<int>(settings.pattern);
+    // Bluetooth device name as advertised over BLE (and whether BLE is on).
+    doc["deviceName"] = UserConfig::getDeviceName().c_str();
+    doc["bluetoothEnabled"] = UserConfig::getBluetoothEnabled();
     sendJson(200, doc);
 }
 
