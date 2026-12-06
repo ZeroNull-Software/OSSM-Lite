@@ -2,6 +2,7 @@
 
 #include "services/communication/nimble.h"
 #include "services/led.h"
+#include "services/UserConfig.h"
 
 TaskHandle_t headerBarTaskHandle = nullptr;
 bool showHeaderIcons = true;
@@ -59,7 +60,9 @@ void drawWifiIcon() {
         }
         case WifiStatus::DISCONNECTED:
         default:
-            display.drawGlyph(WIFI_ICON_X, ICON_Y, GLYPH_WIFI_OFF);
+            // No icon while WiFi is disconnected: the icon area is
+            // cleared by the caller before each redraw, so leaving it
+            // blank hides the icon.
             break;
     }
 }
@@ -94,6 +97,13 @@ bool shouldDrawBleIcon() {
 }
 
 void drawBleIcon() {
+    // No icon at all when Bluetooth is disabled (persisted setting;
+    // pServer stays null and the BLE stack is never initialized). The
+    // flag only changes through setBluetoothEnabled(), which reboots.
+    if (!UserConfig::getBluetoothEnabled()) {
+        return;
+    }
+
     display.setFont(u8g2_font_siji_t_6x10);
 
     static constexpr int16_t BLE_SUB_X = BLE_ICON_X - 3;
