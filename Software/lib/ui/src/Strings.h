@@ -92,6 +92,9 @@ namespace ui {
         static const char wifiBody[] PROGMEM =
             "Connect to\n setup network";
         static const char wifiBottom[] PROGMEM = "Restart";
+        // Fixed captive-portal SSID. Not derived from the (random) device
+        // name: it must always match the network encoded in wifiQr below.
+        static const char wifiPortalSsid[] PROGMEM = "OSSM Setup";
         static const char wifiQr[] PROGMEM =
             "WIFI:S:OSSM Setup;T:nopass;;";
         static const char wifiConnected[] PROGMEM =
