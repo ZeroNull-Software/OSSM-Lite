@@ -140,6 +140,9 @@ scratch/*
 # PlatformIO build artifacts (any location)
 .pio/
 
+# Wrangler / Cloudflare Pages local dev state
+.wrangler/
+
 # Local agent configuration
 .clinerules
 
