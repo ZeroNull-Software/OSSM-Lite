@@ -46,6 +46,16 @@ inline bool inStreamingIdle() {
     return stateMachine != nullptr && stateMachine->is("streaming.idle"_s);
 }
 
+// True while Advanced Penetration owns the machine (any sub-state).
+inline bool inAdvancedPenetration() {
+    using namespace sml;
+    return stateMachine != nullptr &&
+           (stateMachine->is("advancedPenetration"_s) ||
+            stateMachine->is("advancedPenetration.preflight"_s) ||
+            stateMachine->is("advancedPenetration.idle"_s) ||
+            stateMachine->is("advancedPenetration.presets"_s));
+}
+
 inline bool inPlayMode() { return inStrokeEngine() || inStreaming(); }
 
 // True while the device is sitting in either menu (root or Settings).

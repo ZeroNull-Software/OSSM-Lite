@@ -7,14 +7,22 @@ This document summarizes the complete implementation of HTTP API support for the
 
 ### 1. Complete HTTP API Endpoints
 - **GET /** - Live status dashboard (self-contained HTML/CSS/JS, no external assets; polls /status every 2s, links to OpenAPI spec and raw JSON)
-- **GET /status** - Unauthenticated machine status (read-only)
-- **POST /start/strokeengine** - Start stroke engine pattern playback (authenticated)  
+- **GET /status** - Unauthenticated machine status (read-only, available in any state)
+- **POST /stop** - Emergency stop, return to menu (authenticated, accepted in ANY state; mirrors BLE go:menu)
+- **POST /start/strokeengine** - Start stroke engine pattern playback (authenticated)
 - **POST /start/streaming** - Start streaming mode (authenticated)
-- **PUT /speed** - Set machine speed (0-100, authenticated, state-restricted)
-- **PUT /position/min** - Set minimum position (0-100, authenticated, state-restricted)
-- **PUT /position/max** - Set maximum position (0-100, authenticated, state-restricted)
-- **PUT /pattern** - Change current pattern (authenticated, state-restricted)
+- **POST /start/advancedpenetration** - Start advanced penetration mode (authenticated)
+- **PUT /speed** - Set machine speed (0-100, authenticated, Stroke Engine/Streaming only)
+- **PUT /position/min** - Set minimum position (0-100, authenticated, Stroke Engine/Streaming only)
+- **PUT /position/max** - Set maximum position (0-100, authenticated, Stroke Engine/Streaming only)
+- **PUT /sensation** - Set sensation (0-100, authenticated, Stroke Engine/Streaming only)
+- **PUT /buffer** - Set latency-compensation buffer (0-100, authenticated, Streaming only)
+- **PUT /pattern** - Change current pattern (authenticated, Stroke Engine only)
+- **POST /stream** - Queue a streaming position target (authenticated, streaming.idle only; JSON {"position","time"} or POS:TIME text)
 - **GET /openapi.json** - Complete OpenAPI specification with security requirements
+
+Write gates are shared with BLE (`services/communication/validation.hpp`), so
+both interfaces accept behaviour-changing commands in exactly the same states.
 
 ### 2. Secure Authentication System
 - **API Keys**: 10-character keys using character set: `ABCDEFGHJKLMNPQRSTUVWXYZ23456789-!$`

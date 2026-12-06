@@ -24,35 +24,23 @@ void OSSM::ble_click(String commandString) {
 
     switch (command.command) {
         case Commands::goToStrokeEngine:
-            // Leave the Settings submenu first so the mode selection is
-            // evaluated against the root menu.
-            if (stateMachine != nullptr &&
-                stateMachine->is("menu.settings"_s)) {
-                stateMachine->process_event(LongPress{});
-            }
-            menuState.currentOption = Menu::StrokeEngine;
             if (stateMachine != nullptr) {
-                stateMachine->process_event(ButtonPress{});
+                // Leave the Settings submenu if needed, then enter the mode
+                // via its explicit event (no shared-selection race).
+                stateMachine->process_event(ReturnToMenu{});
+                stateMachine->process_event(GoToStrokeEngine{});
             }
             break;
         case Commands::goToStreaming:
-            if (stateMachine != nullptr &&
-                stateMachine->is("menu.settings"_s)) {
-                stateMachine->process_event(LongPress{});
-            }
-            menuState.currentOption = Menu::Streaming;
             if (stateMachine != nullptr) {
-                stateMachine->process_event(ButtonPress{});
+                stateMachine->process_event(ReturnToMenu{});
+                stateMachine->process_event(GoToStreaming{});
             }
             break;
         case Commands::goToAdvancedPenetration:
-            if (stateMachine != nullptr &&
-                stateMachine->is("menu.settings"_s)) {
-                stateMachine->process_event(LongPress{});
-            }
-            menuState.currentOption = Menu::AdvancedPenetration;
             if (stateMachine != nullptr) {
-                stateMachine->process_event(ButtonPress{});
+                stateMachine->process_event(ReturnToMenu{});
+                stateMachine->process_event(GoToAdvancedPenetration{});
             }
             break;
         case Commands::goToMenu:

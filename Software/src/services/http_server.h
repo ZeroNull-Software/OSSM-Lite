@@ -12,12 +12,17 @@ bool isHttpServerInitialized();
 // Route handlers (registered by initHttpServer)
 void handleRoot();
 void handleStatus();
+void handleStop();
 void handleStartStrokeEngine();
 void handleStartStreaming();
+void handleStartAdvancedPenetration();
 void handleSetSpeed();
 void handleSetMinPosition();
 void handleSetMaxPosition();
+void handleSetSensation();
+void handleSetBuffer();
 void handleSetPattern();
+void handleStream();
 void handleOpenAPI();
 
 // API key management. Keys are 10 characters from the restricted character

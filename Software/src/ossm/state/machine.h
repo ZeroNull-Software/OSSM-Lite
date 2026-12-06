@@ -63,6 +63,12 @@ struct OSSMStateMachine {
             "menu.idle"_s + doubleBoardPress / reverseRail = "menu.idle"_s,
             // Long press at the root menu is a no-op.
 
+            // Remote mode entry (BLE go:<mode> / HTTP /start/<mode>): explicit
+            // events, independent of the menu's highlighted selection.
+            "menu.idle"_s + goToStrokeEngine = "strokeEngine"_s,
+            "menu.idle"_s + goToStreaming = "streaming"_s,
+            "menu.idle"_s + goToAdvancedPenetration = "advancedPenetration"_s,
+
             // Settings submenu, modelled as its own state. The menu draw task
             // keeps running across menu.idle <-> menu.settings transitions and
             // re-seeds the selection at the first item of the new menu.
@@ -73,6 +79,7 @@ struct OSSMStateMachine {
             "menu.settings"_s + doubleBoardPress / reverseRail = "menu.settings"_s,
             // Long press inside Settings goes back to the root menu.
             "menu.settings"_s + longPress = "menu.idle"_s,
+            "menu.settings"_s + returnToMenu = "menu.idle"_s,
 
             "advancedPenetration"_s [isNotHomed] = "homing"_s,
             "advancedPenetration"_s [isPreflightSafe] / (startAdvancedPenetration) = "advancedPenetration.idle"_s,
