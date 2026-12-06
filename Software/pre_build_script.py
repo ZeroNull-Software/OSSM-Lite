@@ -100,6 +100,54 @@ def replace_localhost_in_flags():
     env.Replace(BUILD_FLAGS=new_flags)
 
 
+# Embed data/http/index.html into a PROGMEM header for the HTTP server.
+# Runs before every build (pre script), so the header is always fresh.
+# The header is generated (gitignored); edit data/http/index.html instead.
+def generate_root_page_header(project_dir):
+    src = os.path.join(project_dir, 'data', 'http', 'index.html')
+    out_dir = os.path.join(project_dir, 'src', 'services', 'generated')
+    out = os.path.join(out_dir, 'root_page_html.h')
+
+    with open(src, 'r', encoding='utf-8', newline='') as f:
+        # Normalize line endings so Windows checkouts (autocrlf) embed
+        # identical content to Linux/CI builds.
+        html = f.read().replace('\r\n', '\n')
+
+    if ')html"' in html:
+        raise SystemExit(
+            f"ERROR: {src} contains the raw-string delimiter )html\" "
+            "which cannot be embedded. Remove it from the HTML.")
+
+    content = (
+        "// AUTO-GENERATED from data/http/index.html by pre_build_script.py.\n"
+        "// Do not edit: changes are overwritten on the next build.\n"
+        "#ifndef ROOT_PAGE_HTML_H\n"
+        "#define ROOT_PAGE_HTML_H\n"
+        "\n"
+        "#include <pgmspace.h>\n"
+        "\n"
+        'static const char ROOT_PAGE[] PROGMEM = R"html(' + html + ')html";\n'
+        "\n"
+        "#endif  // ROOT_PAGE_HTML_H\n"
+    )
+
+    # Only write when changed so unchanged HTML doesn't trigger recompiles.
+    existing = None
+    if os.path.exists(out):
+        with open(out, 'r', encoding='utf-8', newline='') as f:
+            existing = f.read()
+    if existing != content:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(out, 'w', encoding='utf-8', newline='') as f:
+            f.write(content)
+        print(f"Generated {out} from {src} ({len(html)} bytes of HTML)")
+    else:
+        print("root_page_html.h is up to date")
+
+
+generate_root_page_header(env['PROJECT_DIR'])
+
+
 # Handle SW_VERSION
 swVersion = get_build_flag_value('SW_VERSION')
 

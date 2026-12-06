@@ -27,6 +27,7 @@
 #include <cmath>
 #include <random>
 
+#include "generated/root_page_html.h"
 #include "ossm/state/ble.h"
 #include "ossm/state/menu.h"
 #include "ossm/state/settings.h"
@@ -271,132 +272,8 @@ void rotateApiKey() {
 
 // Self-contained dashboard: inline CSS/JS, no external assets. The page
 // polls /status every 2s and renders the live machine state.
-static const char ROOT_PAGE[] PROGMEM = R"html(<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>OSSM Lite</title>
-<style>
-:root{--bg:#0a0e17;--card:#121828;--line:#222d45;--text:#e9edf6;--muted:#8d97ae;--a1:#6c8cff;--a2:#b06cff;--ok:#34d399;--warn:#fbbf24;--err:#f87171}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);min-height:100vh;padding:28px 16px 40px;background:radial-gradient(1100px 520px at 85% -10%,rgba(108,140,255,.16),transparent 60%),radial-gradient(900px 480px at -10% 110%,rgba(176,108,255,.12),transparent 55%),var(--bg)}
-.wrap{max-width:760px;margin:0 auto}
-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:22px}
-h1{font-size:1.7rem;letter-spacing:-.02em}
-h1 em{font-style:normal;background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:var(--muted);font-size:.85rem;margin-top:3px}
-.live{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--muted);white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
-.live.off .dot{background:var(--err);animation:none}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.45)}70%{box-shadow:0 0 0 9px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.status{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-.badge{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.95rem;padding:7px 14px;border-radius:999px;border:1px solid}
-.badge.ok{color:var(--ok);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
-.badge.warn{color:var(--warn);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
-.badge.err{color:var(--err);border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
-.badge.idle{color:var(--a1);border-color:rgba(108,140,255,.35);background:rgba(108,140,255,.08)}
-.state-raw{font-family:ui-monospace,Consolas,monospace;font-size:.75rem;color:var(--muted)}
-.desc{color:var(--muted);font-size:.88rem;margin-top:10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.k{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-.v{font-size:1.45rem;font-weight:600;margin-top:5px;font-variant-numeric:tabular-nums}
-.v small{font-size:.8rem;color:var(--muted);font-weight:400}
-.bar{height:6px;border-radius:3px;background:#1a2338;margin-top:10px;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--a1),var(--a2));width:0%;transition:width .5s ease}
-.range{position:relative;height:10px;border-radius:5px;background:#1a2338;margin:14px 0 8px}
-.range i{position:absolute;top:0;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--a1),var(--a2));transition:left .5s ease,width .5s ease}
-.range-labels{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
-footer{margin-top:20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.8rem}
-footer a{color:var(--a1);text-decoration:none}
-footer a:hover{text-decoration:underline}
-@media(max-width:520px){h1{font-size:1.35rem}.v{font-size:1.2rem}}
-</style>
-</head>
-<body>
-<div class="wrap">
-<header>
-<div><h1>OSSM <em>Lite</em></h1><div class="sub">HTTP control API &middot; live machine status</div></div>
-<div class="live" id="live"><span class="dot"></span><span id="liveTxt">Live</span></div>
-</header>
-<section class="card">
-<div class="status"><span class="badge idle" id="badge">Connecting&hellip;</span><span class="state-raw" id="raw"></span></div>
-<div class="desc" id="desc">Fetching machine status&hellip;</div>
-</section>
-<div class="grid">
-<div class="tile"><div class="k">Speed</div><div class="v"><span id="speed">-</span><small> %</small></div><div class="bar"><i id="speedBar"></i></div></div>
-<div class="tile"><div class="k">Sensation</div><div class="v"><span id="sens">-</span><small> %</small></div><div class="bar"><i id="sensBar"></i></div></div>
-<div class="tile"><div class="k">Pattern</div><div class="v" style="font-size:1.05rem;line-height:1.4" id="pattern">-</div></div>
-<div class="tile"><div class="k">Stroke</div><div class="v"><span id="stroke">-</span><small> %</small></div></div>
-</div>
-<section class="card">
-<div class="k">Position range</div>
-<div class="range"><i id="rangeBar"></i></div>
-<div class="range-labels"><span>min <b id="min">-</b>%</span><span>max <b id="max">-</b>%</span></div>
-</section>
-<footer>
-<span>Uptime <span id="up">-</span> &middot; motion endpoints require an API key</span>
-<span><a href="/openapi.json">OpenAPI spec</a> &middot; <a href="/status">raw JSON</a></span>
-</footer>
-</div>
-<script>
-const PATTERNS=["Simple Stroke","Teasing Pounding","Robo Stroke","Half'n Half","Half'n Out","Deeper","Stop'n Go","Insist","Progressive Stroke","Knot","Slap","Random Stroke","Point Stroke"];
-const STATES={
-"idle":["Starting","Booting up...","warn"],
-"homing":["Homing","Calibrating the rail...","warn"],
-"homing.run":["Homing","Calibrating the rail...","warn"],
-"measure.run":["Measuring","Measuring stroke length...","warn"],
-"menu":["Menu","Browsing the menu.","idle"],
-"menu.idle":["Ready","Idle in menu - start a mode from the device or the API.","idle"],
-"streaming":["Streaming","Streaming mode active.","ok"],
-"streaming.idle":["Streaming","Streaming mode active - accepting position targets.","ok"],
-"streaming.preflight":["Preflight","Running safety checks before streaming...","warn"],
-"strokeEngine":["Stroke engine","Starting stroke engine...","ok"],
-"strokeEngine.idle":["Stroke engine","Pattern playback active.","ok"],
-"strokeEngine.pattern":["Stroke engine","Pattern selection.","ok"],
-"strokeEngine.preflight":["Preflight","Running safety checks before playback...","warn"],
-"advancedPenetration":["Advanced","Advanced penetration mode.","ok"],
-"advancedPenetration.idle":["Advanced","Advanced penetration mode active.","ok"],
-"advancedPenetration.preflight":["Preflight","Running safety checks...","warn"],
-"advancedPenetration.presets":["Presets","Preset selection.","ok"],
-"error":["Error","Machine reported an error.","err"],
-"error.idle":["Error","Homing failed - check motor power and wiring, then restart.","err"],
-"error.help":["Error help","Press the button again to restart.","err"],
-"wifi.idle":["WiFi setup","Configuration portal active.","warn"],
-"update.idle":["Update","Firmware update in progress.","warn"],
-"help.idle":["Help","Showing help.","idle"]
-};
-const $=id=>document.getElementById(id);
-function fmtUp(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+"h ":"")+m+"m "+(s%60)+"s";}
-function render(s){
-const info=STATES[s.state]||[s.state,"","warn"];
-const b=$("badge");b.textContent=info[0];b.className="badge "+info[2];
-$("raw").textContent=s.state;
-$("desc").textContent=info[1];
-$("speed").textContent=Math.round(s.speed);
-$("speedBar").style.width=Math.max(0,Math.min(100,s.speed))+"%";
-$("sens").textContent=Math.round(s.sensation);
-$("sensBar").style.width=Math.max(0,Math.min(100,s.sensation))+"%";
-$("pattern").textContent=PATTERNS[s.pattern]||("#"+s.pattern);
-$("stroke").textContent=Math.round(s.stroke);
-const mn=Math.max(0,Math.min(100,s.minPosition)),mx=Math.max(mn,Math.min(100,s.maxPosition));
-$("min").textContent=Math.round(mn);$("max").textContent=Math.round(mx);
-const r=$("rangeBar");r.style.left=mn+"%";r.style.width=(mx-mn)+"%";
-$("up").textContent=fmtUp(s.timestamp);
-}
-function live(on){$("live").className="live"+(on?"":" off");$("liveTxt").textContent=on?"Live":"Reconnecting...";}
-async function tick(){
-try{const r=await fetch("/status",{cache:"no-store"});if(!r.ok)throw 0;render(await r.json());live(true);}
-catch(e){live(false);}
-}
-tick();setInterval(tick,2000);
-</script>
-</body>
-</html>
-)html";
+// ROOT_PAGE lives in data/http/index.html and is embedded into the
+// generated header included above by pre_build_script.py on each build.
 
 void handleRoot() {
     httpServer.send_P(200, "text/html", ROOT_PAGE);
