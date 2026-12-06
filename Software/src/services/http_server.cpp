@@ -1,7 +1,7 @@
 // HTTP API server for OSSM Lite.
 //
 // Note for future developers: When HTTP API routes change, also update the
-// OpenAPI specification in handleOpenAPI() to keep it accurate.
+// OpenAPI specification in data/http/openapi.json to keep it accurate.
 //
 // Routes:
 // - GET  /                    welcome page (unauthenticated)
@@ -27,6 +27,7 @@
 #include <cmath>
 #include <random>
 
+#include "generated/openapi_spec_json.h"
 #include "generated/root_page_html.h"
 #include "ossm/state/ble.h"
 #include "ossm/state/menu.h"
@@ -447,38 +448,9 @@ void handleSetPattern() {
 }
 
 // ---------------------------------------------------------------------------
-// OpenAPI specification (keep in sync with the routes above)
+// OpenAPI specification (source: data/http/openapi.json, embedded
+// at build time; keep in sync with the routes above)
 // ---------------------------------------------------------------------------
-
-static const char OPENAPI_SPEC[] PROGMEM = R"json({
-"openapi":"3.0.3",
-"info":{"title":"OSSM Lite HTTP API","version":"1.0.0","description":"HTTP control API mirroring the OSSM Lite BLE interface. Motion endpoints require a Bearer API key and are only accepted while the machine is in an appropriate state."},
-"servers":[{"url":"/"}],
-"components":{
-"securitySchemes":{"bearerAuth":{"type":"http","scheme":"bearer","description":"10-character device API key (character set ABCDEFGHJKLMNPQRSTUVWXYZ23456789-!$), generated on first boot"}},
-"schemas":{
-"Status":{"type":"object","properties":{"timestamp":{"type":"integer","description":"Milliseconds since boot"},"state":{"type":"string","description":"State machine state, e.g. menu.idle, streaming.idle, strokeEngine.idle, error.idle"},"speed":{"type":"number"},"minPosition":{"type":"number"},"maxPosition":{"type":"number"},"depth":{"type":"number","description":"Alias of maxPosition (BLE compatibility)"},"stroke":{"type":"number"},"sensation":{"type":"number"},"buffer":{"type":"number"},"pattern":{"type":"integer"}}},
-"Error":{"type":"object","properties":{"error":{"type":"string"},"message":{"type":"string"},"state":{"type":"string"}}},
-"PercentBody":{"type":"object","required":["value"],"properties":{"value":{"type":"number","minimum":0,"maximum":100}}}
-},
-"requestBodies":{"Percent":{"required":true,"content":{"text/plain":{"schema":{"type":"number","minimum":0,"maximum":100}},"application/json":{"schema":{"$ref":"#/components/schemas/PercentBody"}}}}},
-"responses":{
-"BadRequest":{"description":"Invalid parameter or machine not in an appropriate state","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}},
-"Unauthorized":{"description":"Missing or invalid API key","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}
-}
-},
-"paths":{
-"/":{"get":{"summary":"Status dashboard","description":"Self-contained HTML page showing live machine status (polls /status).","security":[],"responses":{"200":{"description":"HTML dashboard","content":{"text/html":{"schema":{"type":"string"}}}}}}},
-"/status":{"get":{"summary":"Machine status (read-only)","security":[],"responses":{"200":{"description":"Current machine state","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Status"}}}}}}},
-"/openapi.json":{"get":{"summary":"This OpenAPI specification","security":[],"responses":{"200":{"description":"OpenAPI 3.0 document","content":{"application/json":{"schema":{"type":"object"}}}}}}},
-"/start/strokeengine":{"post":{"summary":"Start stroke engine pattern playback","description":"Mirrors BLE go:strokeEngine. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"Stroke engine mode active","content":{"application/json":{"schema":{"type":"object","properties":{"success":{"type":"boolean"},"state":{"type":"string"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
-"/start/streaming":{"post":{"summary":"Start streaming mode","description":"Mirrors BLE go:streaming. Returns 400 if the machine cannot enter the mode (e.g. homing or error state).","security":[{"bearerAuth":[]}],"responses":{"200":{"description":"Streaming mode active","content":{"application/json":{"schema":{"type":"object","properties":{"success":{"type":"boolean"},"state":{"type":"string"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
-"/speed":{"put":{"summary":"Set machine speed (0-100)","description":"Only accepted in streaming.idle or strokeEngine.idle/pattern states.","security":[{"bearerAuth":[]}],"requestBody":{"$ref":"#/components/requestBodies/Percent"},"responses":{"200":{"description":"Speed applied","content":{"application/json":{"schema":{"type":"object","properties":{"success":{"type":"boolean"},"speed":{"type":"number"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
-"/position/min":{"put":{"summary":"Set minimum position (0-100)","description":"Only accepted in streaming.idle or strokeEngine.idle/pattern states. Clamped below max position.","security":[{"bearerAuth":[]}],"requestBody":{"$ref":"#/components/requestBodies/Percent"},"responses":{"200":{"description":"Minimum position applied","content":{"application/json":{"schema":{"type":"object","properties":{"success":{"type":"boolean"},"minPosition":{"type":"number"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
-"/position/max":{"put":{"summary":"Set maximum position (0-100)","description":"Only accepted in streaming.idle or strokeEngine.idle/pattern states. Clamped above min position.","security":[{"bearerAuth":[]}],"requestBody":{"$ref":"#/components/requestBodies/Percent"},"responses":{"200":{"description":"Maximum position applied","content":{"application/json":{"schema":{"type":"object","properties":{"success":{"type":"boolean"},"maxPosition":{"type":"number"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"}}}},
-"/pattern":{"put":{"summary":"Set stroke engine pattern","description":"Only accepted in strokeEngine.idle/pattern states. Indices: 0 SimpleStroke, 1 TeasingPounding, 2 RoboStroke, 3 HalfnHalf, 4 HalfnOut, 5 Deeper, 6 StopNGo, 7 Insist, 8 ProgressiveStroke, 9 Knot, 10 Slap, 11 RandomStroke, 12 PointStroke.","security":[{"bearerAuth":[]}],"requestBody":{"required":true,"content":{"text/plain":{"schema":{"type":"integer","minimum":0,"maximum":12}},"application/json":{"schema":{"type":"object","required":["value"],"properties":{"value":{"type":"integer","minimum":0,"maximum":12}}}}}},"responses":{"200":{"description":"Pattern applied","content":{"application/json":{"schema":{"type":"object","properties":{"success":{"type":"boolean"},"pattern":{"type":"integer"}}}}}},"400":{"$ref":"#/components/responses/BadRequest"},"401":{"$ref":"#/components/responses/Unauthorized"}}}}
-}
-})json";
 
 void handleOpenAPI() {
     httpServer.send_P(200, "application/json", OPENAPI_SPEC);

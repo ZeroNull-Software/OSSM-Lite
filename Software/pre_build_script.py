@@ -1,4 +1,5 @@
 Import("env")
+import json
 import os
 import re
 import socket
@@ -145,7 +146,55 @@ def generate_root_page_header(project_dir):
         print("root_page_html.h is up to date")
 
 
+# Embed data/http/openapi.json into a PROGMEM header for the HTTP server.
+# Same pattern as the root page: the JSON file is the source of truth
+# (pretty-printed for readability); it is validated and minified here so
+# the served spec stays compact. Edit data/http/openapi.json, not the header.
+def generate_openapi_header(project_dir):
+    src = os.path.join(project_dir, 'data', 'http', 'openapi.json')
+    out_dir = os.path.join(project_dir, 'src', 'services', 'generated')
+    out = os.path.join(out_dir, 'openapi_spec_json.h')
+
+    with open(src, 'r', encoding='utf-8', newline='') as f:
+        # Parse to fail the build on malformed JSON, then re-emit minified
+        # (and line-ending independent) for the PROGMEM payload.
+        spec = json.load(f)
+    payload = json.dumps(spec, separators=(',', ':'), ensure_ascii=True)
+
+    if ')json"' in payload:
+        raise SystemExit(
+            f"ERROR: {src} contains the raw-string delimiter )json\\\" "
+            "which cannot be embedded. Remove it from the JSON.")
+
+    content = (
+        "// AUTO-GENERATED from data/http/openapi.json by pre_build_script.py.\n"
+        "// Do not edit: changes are overwritten on the next build.\n"
+        "#ifndef OPENAPI_SPEC_JSON_H\n"
+        "#define OPENAPI_SPEC_JSON_H\n"
+        "\n"
+        "#include <pgmspace.h>\n"
+        "\n"
+        'static const char OPENAPI_SPEC[] PROGMEM = R"json(' + payload + ')json";\n'
+        "\n"
+        "#endif  // OPENAPI_SPEC_JSON_H\n"
+    )
+
+    # Only write when changed so an unchanged spec doesn't trigger recompiles.
+    existing = None
+    if os.path.exists(out):
+        with open(out, 'r', encoding='utf-8', newline='') as f:
+            existing = f.read()
+    if existing != content:
+        os.makedirs(out_dir, exist_ok=True)
+        with open(out, 'w', encoding='utf-8', newline='') as f:
+            f.write(content)
+        print(f"Generated {out} from {src} ({len(payload)} bytes of JSON)")
+    else:
+        print("openapi_spec_json.h is up to date")
+
+
 generate_root_page_header(env['PROJECT_DIR'])
+generate_openapi_header(env['PROJECT_DIR'])
 
 
 # Handle SW_VERSION
