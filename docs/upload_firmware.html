@@ -596,16 +596,13 @@
         // (they are no longer committed to docs/). github.com asset URLs send no
         // CORS headers, so a small Pages Function proxies them same-origin at
         // /release-bin/<version>/<file>, cached immutably per version.
-        // boot_app0.bin is a static platform file shipped with the site itself.
         setStatus("confirmStatus", `Downloading firmware v${firmwareVersion} from GitHub…`);
         const parts = manifest.builds[0].parts;
         firmwareParts = [];
         for (const part of parts) {
           const file = part.path.split("/").pop();
           const sizeCell = addRow(file, part.offset);
-          const url = file === "boot_app0.bin"
-            ? file
-            : `release-bin/${encodeURIComponent(firmwareVersion)}/${file}`;
+          const url = `release-bin/${encodeURIComponent(firmwareVersion)}/${file}`;
           const resp = await fetch(url, { cache: "no-cache" });
           if (!resp.ok) throw new Error(`could not download ${file} (HTTP ${resp.status})`);
           const buf = await resp.arrayBuffer();

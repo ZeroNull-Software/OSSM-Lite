@@ -540,7 +540,7 @@ console.log(decoder.decode(await command.readValue())); // "fail:set:speed:banan
         <code>"fail:wifi:invalid_password"</code> or <code>"fail:wifi:connection_failed"</code>.</li>
       <li>A read returns live status as JSON: <code>{"connected":true,"ssid":"…","ip":"…","rssi":-52}</code>
         (only <code>connected</code> is present when offline).</li>
-      <li>Wi-Fi exists mainly for over-the-air firmware updates; BLE keeps working regardless.</li>
+      <li>Wi-Fi enables the device's HTTP API; BLE keeps working regardless.</li>
     </ul>
 
     <h2 id="advanced">Advanced Penetration characteristics</h2>
@@ -911,7 +911,7 @@ await writeAndCheck("4f53534d-436f-6e66-6967-535445505052", "800");
 await writeAndCheck("4f53534d-436f-6e66-6967-4c656e677468", "400");
 await writeAndCheck("4f53534d-436f-6e66-6967-486f6d696e67", "2"); // SingleSided
 
-// 5. Wi-Fi for OTA updates (slow — blocks up to ~10 s while it connects)
+// 5. Wi-Fi for the HTTP API (slow — blocks up to ~10 s while it connects)
 console.log(await writeAndCheck(
   "4f53534d-436f-6e66-6967-202057694669",
   "set:wifi:MyNetwork|supersecret",
