@@ -75,6 +75,12 @@ struct OSSMStateMachine {
             "menu.settings"_s + buttonPress[(isOption(Menu::WiFiSetup))] = "wifi"_s,
             "menu.settings"_s + buttonPress[(isOption(Menu::WiFiInfo))] = "wifiInfo"_s,
             "menu.settings"_s + buttonPress[(isOption(Menu::DisconnectWiFi))] / disconnectWiFi = "menu.settings"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::BluetoothInfo))] = "bluetoothInfo"_s,
+            // Toggling BLE persists the inverted flag and reboots inside the
+            // action; "restart" is only a formality (same as factoryReset).
+            // The item is labelled Disable/Enable Bluetooth per the flag.
+            "menu.settings"_s + buttonPress[(isOption(Menu::ToggleBluetooth))] / toggleBluetooth = "restart"_s,
+            "menu.settings"_s + buttonPress[(isOption(Menu::ApiKey))] = "apiKey"_s,
             "menu.settings"_s + buttonPress[(isOption(Menu::Reboot))] = "restart"_s,
             "menu.settings"_s + doubleBoardPress / reverseRail = "menu.settings"_s,
             // Long press inside Settings goes back to the root menu.
@@ -158,6 +164,20 @@ struct OSSMStateMachine {
             "wifiInfo.idle"_s + buttonPress = "menu"_s,
             "wifiInfo.idle"_s + longPress = "menu"_s,
             "wifiInfo.idle"_s + returnToMenu = "menu"_s,
+
+            "bluetoothInfo"_s / drawBluetoothInfo = "bluetoothInfo.idle"_s,
+            "bluetoothInfo.idle"_s + buttonPress = "menu"_s,
+            "bluetoothInfo.idle"_s + longPress = "menu"_s,
+            "bluetoothInfo.idle"_s + returnToMenu = "menu"_s,
+
+            "apiKey"_s / drawApiKey = "apiKey.idle"_s,
+            "apiKey.idle"_s + buttonPress = "menu"_s,
+            // Double click generates a new key (persisted in NVS) and
+            // re-enters apiKey so the page redraws with the new key.
+            "apiKey.idle"_s + doublePress / rotateKey = "apiKey"_s,
+            // Long press exits like the other info pages.
+            "apiKey.idle"_s + longPress = "menu"_s,
+            "apiKey.idle"_s + returnToMenu = "menu"_s,
 
             "error"_s / drawError = "error.idle"_s,
             "error.idle"_s + buttonPress / restart = X,

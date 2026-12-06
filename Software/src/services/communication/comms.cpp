@@ -8,6 +8,7 @@
 #include "services/display.h"
 #include "services/http_server.h"
 #include "services/tasks.h"
+#include "services/UserConfig.h"
 #include "services/wm.h"
 #include "Strings.h"
 #include "ui.h"
@@ -33,7 +34,14 @@ static void showCommStatus(const char* centerText) {
 static void communicationServicesTask(void* pvParameters) {
     ESP_LOGD("COMMS", "Initializing communication services");
     showCommStatus(ui::strings::startingUp);
-    initNimble();
+    // BLE bring-up is gated by the persisted user flag (Settings menu >
+    // Enable/Disable Bluetooth). When disabled, pServer stays null and
+    // the BLE stack is never initialized.
+    if (UserConfig::getBluetoothEnabled()) {
+        initNimble();
+    } else {
+        ESP_LOGI("COMMS", "Bluetooth disabled by user setting, skipping BLE init");
+    }
     showCommStatus(ui::strings::connectingToWiFi);
     initWM();
     initHttpServer();

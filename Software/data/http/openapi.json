@@ -27,7 +27,9 @@
           "stroke": { "type": "number" },
           "sensation": { "type": "number" },
           "buffer": { "type": "number" },
-          "pattern": { "type": "integer" }
+          "pattern": { "type": "integer" },
+          "deviceName": { "type": "string", "description": "Bluetooth device name as advertised over BLE (random OSSM-XXXXXXX by default)" },
+          "bluetoothEnabled": { "type": "boolean", "description": "Whether BLE is enabled (persisted user setting)" }
         }
       },
       "Error": {

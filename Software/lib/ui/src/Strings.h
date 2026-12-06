@@ -92,12 +92,30 @@ namespace ui {
         static const char wifiBody[] PROGMEM =
             "Connect to\n setup network";
         static const char wifiBottom[] PROGMEM = "Restart";
+        // Fixed captive-portal SSID. Not derived from the (random) device
+        // name: it must always match the network encoded in wifiQr below.
+        static const char wifiPortalSsid[] PROGMEM = "OSSM Setup";
         static const char wifiQr[] PROGMEM =
             "WIFI:S:OSSM Setup;T:nopass;;";
         static const char wifiConnected[] PROGMEM =
             "You are now connected to WiFi!";
         static const char longPressReset[] PROGMEM =
             "Long press to reset WiFi";
+
+        // ============================================================
+        // Bluetooth pages / menu items
+        // ============================================================
+        static const char bluetoothInfo[] PROGMEM = "Bluetooth Info";
+        static const char disableBluetooth[] PROGMEM = "Disable Bluetooth";
+        static const char enableBluetooth[] PROGMEM = "Enable Bluetooth";
+
+        // ============================================================
+        // HTTP API key page
+        // ============================================================
+        static const char apiKey[] PROGMEM = "API Key";
+        static const char apiKeyHint[] PROGMEM =
+            "Click: back  Double: new key";
+        static const char apiKeyMissing[] PROGMEM = "No key stored";
 
         // ============================================================
         // Stroke Engine pattern names

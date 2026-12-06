@@ -7,7 +7,6 @@
 #include "ossm/state/state.h"
 #include "services/display.h"
 #include "services/led.h"
-#include "services/UserConfig.h"
 #include "services/wm.h"
 #include "ui.h"
 
@@ -39,8 +38,10 @@ namespace pages {
             wm.setCleanConnect(true);
             wm.setConnectTimeout(30);
             wm.setConnectRetries(5);
-            std::string portalName = UserConfig::getDeviceName() + " Setup";
-            wm.startConfigPortal(portalName.c_str());
+            // Fixed SSID so the portal always matches the QR code shown
+            // on the setup page (ui::strings::wifiQr), regardless of the
+            // device's (random) Bluetooth name.
+            wm.startConfigPortal(ui::strings::wifiPortalSsid);
 
             // wm process task
             xTaskCreatePinnedToCore(

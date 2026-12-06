@@ -33,7 +33,8 @@
 
 #include <chrono>
 #include <cmath>
-#include <random>
+
+#include "esp_random.h"
 
 #include "communication/queue.h"
 #include "communication/validation.hpp"
@@ -46,6 +47,7 @@
 #include "services/encoder.h"
 #include "services/led.h"
 #include "services/tasks.h"
+#include "services/UserConfig.h"
 
 namespace sml = boost::sml;
 using namespace sml;
@@ -182,14 +184,17 @@ String generateRandomApiKey() {
     const char charset[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789-!$";
     const size_t charsetSize = sizeof(charset) - 1;
 
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<size_t> dis(0, charsetSize - 1);
-
+    // Use the ESP32 hardware RNG directly. std::random_device is
+    // deterministic on this toolchain (it returns the same sequence on
+    // every construction, so each rotation yielded an identical key), and
+    // a std::mt19937 would overflow the small buttonTask stack when the key
+    // is rotated from Settings > API Key. esp_random() is stack-light and
+    // truly random while WiFi/BLE are enabled. The modulo bias here is
+    // negligible (~1e-8) for a 35-character alphabet.
     String apiKey;
     apiKey.reserve(ApiKeyLength);
     for (size_t i = 0; i < ApiKeyLength; i++) {
-        apiKey += charset[dis(gen)];
+        apiKey += charset[esp_random() % charsetSize];
     }
     return apiKey;
 }
@@ -277,6 +282,9 @@ void handleStatus() {
     doc["sensation"] = settings.sensation;
     doc["buffer"] = settings.buffer;
     doc["pattern"] = static_cast<int>(settings.pattern);
+    // Bluetooth device name as advertised over BLE (and whether BLE is on).
+    doc["deviceName"] = UserConfig::getDeviceName().c_str();
+    doc["bluetoothEnabled"] = UserConfig::getBluetoothEnabled();
     sendJson(200, doc);
 }
 

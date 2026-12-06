@@ -28,7 +28,8 @@ void handleOpenAPI();
 // API key management. Keys are 10 characters from the restricted character
 // set ABCDEFGHJKLMNPQRSTUVWXYZ23456789-!$ and persist in NVS (namespace
 // "http_api"). A key is generated on first boot and logged to serial.
-// rotateApiKey() is intentionally not exposed over HTTP.
+// rotateApiKey() is intentionally not exposed over HTTP; it is triggered
+// from the device's Settings > API Key page (double click).
 String generateRandomApiKey();
 void initApiKeyStorage();
 bool validateApiKey(const String& token);
