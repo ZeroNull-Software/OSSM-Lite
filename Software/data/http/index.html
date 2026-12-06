@@ -15,6 +15,9 @@ h1{font-size:1.7rem;font-weight:800;letter-spacing:.03em;background:linear-gradi
 h1 .x{height:.72em;width:.72em;vertical-align:baseline;fill:none;stroke:#f57c00;stroke-width:8}
 h1 .nowrap{white-space:nowrap}
 .sub{color:var(--muted);font-size:.85rem;margin-top:3px}
+.head-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+.docs-btn{display:inline-flex;align-items:center;font-size:.78rem;font-weight:600;color:var(--a1);text-decoration:none;padding:6px 13px;border:1px solid rgba(255,179,0,.35);border-radius:999px;background:rgba(255,179,0,.08);white-space:nowrap}
+.docs-btn:hover{background:rgba(255,179,0,.18)}
 .live{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--muted);white-space:nowrap}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
 .live.off .dot{background:var(--err);animation:none}
@@ -48,7 +51,7 @@ footer a:hover{text-decoration:underline}
 <div class="wrap">
 <header>
 <div><h1>CYBORGTOP <span class="nowrap"><svg class="x" viewBox="0 0 100 100" role="img" aria-label="x"><path d="M3 3 97 97M97 3 3 97"/></svg> OSSM</span></h1><div class="sub">HTTP control API &middot; live machine status</div></div>
-<div class="live" id="live"><span class="dot"></span><span id="liveTxt">Live</span></div>
+<div class="head-right"><a class="docs-btn" href="https://ossm.zeronull.io" target="_blank" rel="noopener noreferrer">Documentation</a><div class="live" id="live"><span class="dot"></span><span id="liveTxt">Live</span></div></div>
 </header>
 <section class="card">
 <div class="status"><span class="badge idle" id="badge">Connecting&hellip;</span><span class="state-raw" id="raw"></span></div>
